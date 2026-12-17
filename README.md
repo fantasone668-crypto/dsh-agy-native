@@ -122,7 +122,7 @@
 
 在蜂群面板点「切换角色」，可以切换 Claude、GPT、Gemini、豆包、DeepSeek、Kimi、GLM、MiniMax 的配色、徽记和消息动效；不切换模型或会话。只有 DeepSeek 的传输主题是白米饭。动效来自实际的定向消息，支持回放和减少动态效果设置。
 
-这个公开分支使用内置徽记，不含私有预览的二创立绘。可用 `node sidecar/pack-cast.mjs path/to/atlas.webp` 在本地导入自己有权使用的静态 4×2 WebP（每格 3:4，顺序同上）。本仓库的 MIT 不授予第三方素材的使用或分发权。
+这个分支内置八角色立绘。立绘是为插件重新生成的非官方形象，参考来源见 [ASSET-NOTICES.md](ASSET-NOTICES.md)。可用 `node sidecar/pack-cast.mjs path/to/atlas.webp` 在本地导入自己有权使用的静态 4×2 WebP（每格 3:4，顺序同上）。本仓库的 MIT 不授予第三方素材的使用或分发权。
 
 ## 安装与加载
 

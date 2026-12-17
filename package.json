@@ -32,6 +32,7 @@
     "icon.svg",
     "README.md",
     "SKILL.md",
+    "ASSET-NOTICES.md",
     "src/*.js",
     "sidecar/*"
   ],
