@@ -31,44 +31,43 @@
   const tileTint = n => `color-mix(in srgb, ${tcol(n)} 22%, var(--sw-card, #fff))`;
   const hexBG = n => n==='coordinator' ? `background:#1C1B22 url('data:image/svg+xml,${HEXD}')` : `background:${tileTint(n)}`;
 
-  // Original 22x18 Tidewatch crew portrait. Preserve the original canvas,
-  // stable member hues, frame contract, role cue, and parked/active states.
-  // D: piping, M/H/S: hood shades, W: whale belly, N: fringe, F: face.
+  // Original 22x18 Rice Relay crew portraits. Preserve the original canvas,
+  // stable crew colors, frame contract, role cue, and parked/active states.
   const lookoutPixels = [
-    '..........DD..........',
-    '.........DMHD.........',
-    '.......DDMHHMDDD......',
-    '.....DDMHHMMHMMMD.....',
-    '....DMHHMMMMMMSMMD....',
-    '...DMMMDMMMMMMDMMSD...',
-    '.DDMMSMMMMMMMMMMSMDDD.',
-    '..DDSSWWWWWWWWWSSMDD..',
-    '...DDNNNFFFNNNFNDDD...',
-    '...DNNNFFFNNFFFNNND...',
-    '...DNNFFEFNFFEFNNND...',
-    '...DNNFFEFFFFEFFNND...',
-    '...DNNFCFFFFFFCFNND...',
-    '..DNNNNFFFRRFFFNNNND..',
-    '...DDNNNFFFFFFNNNDD...',
-    '.....DDMWFFFFWMDD.....',
-    '....DMMSSWWWWSSMMD....',
-    '.....DDDDSRRSDDDD.....',
+    '...........HH.........',
+    '..........HDD.........',
+    '......DWWWWWWWDD......',
+    '.....DWWWWWMMWWD......',
+    '....DHHHMMMMMMHHD.....',
+    '..SDHHMMMMHHMMSDDS....',
+    '...DDHMMMMHMMMMDDS....',
+    '....DHMMFFHFMFMD......',
+    '....DHMFEEFEEFMD......',
+    '...DHHMFEHFHEFHD......',
+    '...DHMFCFFFFCFHD......',
+    '...DHMMFFFRFFMHD......',
+    '..DHMMHHFFFFMHHHD.....',
+    '..DHHHHMWWWWMHHHD.....',
+    '..DMMMDWWMMWWDDHHD....',
+    '...DDDMWWWGWWMDHHD....',
+    '.....DMMBGGBMMDD......',
+    '.....DDDDBBDDDD.......',
   ];
   function drawBee(cv, name, state, frame) {
     cv.width=22; cv.height=18;
     const c=cv.getContext('2d'), r=ramp(name), lead=name==='coordinator';
-    const colors={D:'#263f51',M:lead?'#4d98a9':r.mid,H:lead?'#9cd3d0':r.hi,
-      S:lead?'#346779':r.sh,W:'#dbf0e5',N:'#36475c',F:'#ffe1c9',E:'#244659',
-      R:'#bd746b',C:'#eba18a'};
+    const colors={D:'#26385e',M:lead?'#3475d2':r.mid,H:lead?'#7bc9ef':r.hi,
+      S:lead?'#4c9ce5':r.sh,W:'#f4fbff',F:'#ffe1c9',E:'#2759a0',R:'#bd746b',
+      C:'#eba18a',G:'#fffcee',B:'#2566ae'};
     function px(x,y,col){c.fillStyle=col;c.fillRect(x,y,1,1);}
     lookoutPixels.forEach((row,y)=>{for(let x=0;x<row.length;x++){
       const ch=row[x];if(ch!=='.')px(x,y,colors[ch]);
     }});
     if(state==='parked'){
-      for(const x of [8,13]){px(x,10,colors.F);px(x-1,11,colors.E);}
-    }else{px(8,10,'#f6fff1');px(13,10,'#f6fff1');}
+      for(const x of [8,11]){px(x,8,colors.F);px(x,9,colors.E);}
+    }else{px(8,8,'#def4ff');px(11,8,'#def4ff');}
     // The watch captain wears a four-point coral enamel star on the hood.
-    if(lead){for(const [x,y] of [[5,7],[4,8],[5,8],[6,8],[5,9]])px(x,y,'#ffa88d');px(5,8,'#ffe7ae');}
+    if(lead){for(const [x,y] of [[14,6],[13,7],[14,7],[15,7],[14,8]])px(x,y,'#ffa88d');px(14,7,'#ffe7ae');}
     // Active frames shift the signal bubbles, not the head or hit target.
     if(state!=='landed' && state!=='parked'){
       px(18,frame?2:3,'#8cd0cb');px(20,frame?0:1,'#5fa4ad');
@@ -1174,10 +1173,10 @@
       // A waiting line stops at the base of its arrowhead, so the two do not overlap.
       const cut = cls === 'wait' && !short ? 9 : 0, hl = Math.hypot(x2 - mx, y2 - my) || 1, ex = x2 - (x2 - mx) / hl * cut, ey = y2 - (y2 - my) / hl * cut;
       const d = `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
-      // A new post sends one small dot along its line, from the sender to whoever it names.
-      const dot = cls !== 'beam' ? '' : (fresh && !still)
-          ? `<circle class="hv-bd" r="2.5"><animateMotion class="hv-fly" dur="0.7s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".3 0 .2 1" path="${d}"/></circle>`
-          : `<circle class="hv-bd" r="2.5" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}"/>`;
+      // Same rice packet as Mentions. Preserve the existing beam/recipient
+      // rules and its resting endpoint when motion is reduced.
+      const dot = cls !== 'beam' ? '' : `<g class="hv-bd rice-packet" aria-hidden="true"${fresh && !still ? '' : ` transform="translate(${x2.toFixed(1)} ${y2.toFixed(1)})"`}><use href="#dsh-rice-grains"/>` +
+        (fresh && !still ? `<animateMotion class="hv-fly" dur="0.7s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".3 0 .2 1" path="${d}"/>` : '') + '</g>';
       return (cls === 'wait' && short ? '' : `<path class="hv-ln ${cls}" d="${d}"/>`) + dot + (cls === 'wait' ? (short ? head(a.x, a.y, x2, y2) : head(mx, my, x2, y2)) : ''); };
     const seen = n => pos[n] && hs.st[n] && hs.st[n].st !== 'unborn';
     let lines = '';
@@ -1258,7 +1257,7 @@
     if (!snap || !el) return;
     if (HV.host !== el || !HV.root || !HV.root.isConnected || HV.swarm !== snap.id) {
       el.innerHTML = `<div class="pane embedded"><div class="o2 hv"><div class="hv-bar"><div class="hv-sum" hidden></div><div class="btn-group hv-zoom" role="group" aria-label="Zoom" hidden><button type="button" class="icon-btn" data-hvz="out" title="Zoom out" aria-label="Zoom out"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button><button type="button" class="icon-btn" data-hvz="in" title="Zoom in" aria-label="Zoom in"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg></button><button type="button" class="icon-btn" data-hvz="fit" title="Fit the whole swarm" aria-label="Fit the whole swarm"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3"/></svg></button></div></div><div class="hv-view"><div class="hv-stage"><svg class="hv-svg" role="img" aria-label="Where each worker is, by thread"></svg><div class="hv-bees"></div></div></div>
-        <div class="hv-key" aria-hidden="true"><span><i class="hv-kd"></i>Tasks done</span><span><i class="hv-km"></i>Message just sent</span><span><i class="hv-kw"></i>Waiting on</span><span class="hv-tk"><i class="hv-sw busy"></i>Working</span><span class="hv-tk"><i class="hv-sw warn"></i>Waiting</span><span class="hv-tk"><i class="hv-sw ok"></i>Done</span></div><section class="hv-card" aria-live="polite" hidden></section></div></div>`;
+        <div class="hv-key" aria-hidden="true"><span><i class="hv-kd"></i>Tasks done</span><span><svg class="rice-legend" width="22" height="14" viewBox="-11 -7 22 14"><use href="#dsh-rice-grains"/></svg>Rice grains = a sent message</span><span><i class="hv-kw"></i>Waiting on</span><span class="hv-tk"><i class="hv-sw busy"></i>Working</span><span class="hv-tk"><i class="hv-sw warn"></i>Waiting</span><span class="hv-tk"><i class="hv-sw ok"></i>Done</span></div><section class="hv-card" aria-live="polite" hidden></section></div></div>`;
       Object.assign(HV, {host: el, root: el.firstElementChild, key: '', swarm: snap.id, beam: null, zoom: 1, zmax: 1, focus: null, geo: null, lastZoom: 1, dragged: false, sel: null, cellIds: [], cardHtml: null});
       const redraw = () => { try { hiveDraw(); } catch (e) { console.warn('SwarmHive', e); } };
       if (!HV.keyed) { HV.keyed = true; document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && HV.sel && HV.root && HV.root.offsetParent) { HV.sel = null; redraw(); } }); }

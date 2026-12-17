@@ -1074,3 +1074,44 @@ code, pre, kbd, samp, .mono, .ts { font-variation-settings: normal; }
   .tab.active::after { background:Highlight;forced-color-adjust:none; }
   .station-section,.tab:focus-visible { color:CanvasText; }
 }
+
+/* Rice Relay: ink blue, porcelain white and coral, with a dark counterpart. */
+:root {
+  --sw-bg:#eff3fc; --sw-card:#fffeff; --sw-secondary:#dce7fb; --sw-muted:#e5edfb;
+  --sw-fg:#1c305c; --sw-fg-2:#364b73; --sw-fg-muted:#4c6082; --sw-fg-faint:#536584;
+  --sw-border:#c4d2ee; --sw-card-border:#d1dcf2; --sw-primary:#2357a7; --sw-ring:#1f59b8;
+  --station-deck:#263d79; --station-paper:#e0edff; --station-label:#c2d8f6; --station-accent:#ffd0ac;
+  --station-tint:#e6edfd; --station-ink:#294c91; --rice-fill:#fffdf6; --rice-edge:#415687;
+}
+:root[data-theme="dark"] {
+  --sw-bg:#151e38; --sw-card:#202c4c; --sw-secondary:#2c3f69; --sw-muted:#27385f;
+  --sw-fg:#f0f4ff; --sw-fg-2:#d5e1f7; --sw-fg-muted:#aebfe0; --sw-fg-faint:#a3b6d9;
+  --sw-border:#4a608a; --sw-card-border:#40547e; --sw-primary:#a6caff; --sw-primary-fg:#183465; --sw-ring:#a4d2ff;
+  --station-deck:#162955; --station-tint:#2a3d67; --station-ink:#bfd6ff; --rice-edge:#758fc1;
+}
+.header { border-bottom-color:#5f75a2; }
+.station-head::before { background:repeating-radial-gradient(ellipse 112px 93px at 90% -65%,transparent 0 16px,#9cbeec 17px,transparent 18px 34px); }
+.live { border-color:#849dcd;color:#e9f0ff; }
+.tabs { scrollbar-color:#879fc8 transparent; }
+.tab { color:#cadcf6; }
+.tab:hover { background:#3d558d; }
+.tab-count,.tab-badge { background:#4c649a;color:#ecf3ff; }
+.tab.active .tab-count { background:#5e749b;color:#fff7ef; }
+.station-empty-art { width:min(220px,77%); margin:9px 0 3px; }
+.station-portrait { width:76px; }
+.station-head { min-height:84px; }
+.rice-grain { fill:var(--rice-fill);stroke:var(--rice-edge);stroke-width:1.15;stroke-linejoin:round; }
+.rice-packet { pointer-events:none; }
+.graph-legend svg.rice-legend,.pane .hv-key svg.rice-legend { display:inline-block;width:22px;height:14px;vertical-align:middle; flex:none; overflow:visible; }
+.pane .hv-bd.rice-packet { opacity:1; }
+@media (max-width:480px) {
+  .station-portrait { width:64px; }
+  .station-head { min-height:70px; }
+}
+@media (max-width:340px) {
+  .station-portrait { width:55px; }
+}
+@media (forced-colors:active) {
+  .rice-grain { fill:Canvas;stroke:CanvasText;forced-color-adjust:none; }
+}
+.station-feature { border-radius:99px;background:var(--station-tint);color:var(--station-ink);padding:2px 7px;font-size:11px;white-space:nowrap; }

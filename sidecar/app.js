@@ -33,7 +33,7 @@
     // published) the pane falls back to the Board until the user picks a tab.
     tab: 'feed',
     tabChosen: false,
-    newEdgeKeys: new Set(),
+    newGraphPosts: [],
     lastOk: 0,
     expanded: new Set(),
     rawKind: 'members',
@@ -407,15 +407,11 @@
     // Seqs this conversation's member does not see (channels only).
     state.unseen = Array.isArray(snap.unseen) ? new Set(snap.unseen) : null;
     const newSet = state.firstLoad ? new Set() : new Set(newSeqs);
-    state.newEdgeKeys = new Set();
-    if (!state.firstLoad) {
-      for (const m of snap.messages) {
-        if (!newSet.has(m.seq)) continue;
-        const { direct, viaAll } = targetsOf(m, true);
-        for (const t of [...direct, ...viaAll])
-          state.newEdgeKeys.add(`${m.agent}>${t}`);
-      }
-    }
+    // Queue only newly ingested board posts, not historic posts on initial load
+    // or channel-control records. Resolve their visible recipients in Graph.
+    state.newGraphPosts = newSet.size
+      ? snap.messages.filter((m) => newSet.has(m.seq) && !isControl(m))
+      : [];
     renderMeta();
     renderAgents();
     renderFilters();
@@ -932,6 +928,7 @@
     if (hiveOn) {
       const cur = replaying && upto > 0 ? all[upto - 1] : null;
       window.SwarmHive.map(s, $('hive'), { seq: replaying ? (cur ? cur.seq : 0) : null });
+      state.newGraphPosts = [];  // Hive already accounts for current transfers.
       renderReplayBar(all, upto, cur);
       return;
     }
@@ -945,17 +942,17 @@
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.style.height = `${height}px`;
 
-    // renderGraph rebuilds the SVG on every snapshot change (member
-    // transcripts change it every poll while members work), on resize and on
-    // tab switches, so an animation emitted on every render replays over and
-    // over. Each one plays once, for the message that caused it: the current
-    // replay message's dot and pulse only the first time that message is
-    // shown (stepping away and back plays them again), and live pulses for
-    // new posts only in the first render after they arrive.
+    // Render each transfer once from either a replay step or a real new post.
+    // Subsequent snapshots have no new posts, even if member activity changes.
     const animateCur = !!current && current.seq !== replay.animatedSeq;
     replay.animatedSeq = current ? current.seq : null;
-    const newEdgeKeys = state.newEdgeKeys;
-    state.newEdgeKeys = new Set();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const newEdgeKeys = new Set();
+    for (const m of state.newGraphPosts) {
+      const { direct, viaAll } = targetsOf(m, expandAll);
+      for (const t of [...direct, ...viaAll]) newEdgeKeys.add(`${m.agent}>${t}`);
+    }
+    state.newGraphPosts = [];
 
     let edgesSvg = '', countsSvg = '', dots = '', curIdx = 0;
     for (const [k, e] of edges) {
@@ -967,16 +964,16 @@
       const w = 1 + (3 * n) / max;
       const cur = isCur(from, to);
       const pulse = replaying ? cur && animateCur : newEdgeKeys.has(k);
-      const id = cur ? `cur-edge-${curIdx++}` : '';
+      const id = cur || pulse ? `cur-edge-${curIdx++}` : '';
       edgesSvg += `<path ${id ? `id="${id}"` : ''} class="edge ${e.direct ? '' : 'via-all'} ${pulse ? 'pulse' : ''} ${cur ? 'cur' : ''} ${replaying && !cur ? 'past' : ''}" d="${d}" ` +
         `stroke-width="${w.toFixed(2)}" marker-end="url(#arrow)"><title>${esc(from)} → ${esc(to)}: ${e.direct} direct` +
         `${e.viaAll ? `, ${e.viaAll} via @all` : ''}</title></path>`;
       if (n > 1) countsSvg += `<text class="count" x="${mx}" y="${my + 3}" text-anchor="middle">${n}</text>`;
-      if (id && animateCur) {
-        dots += `<circle class="msg-dot" r="4.5"><animateMotion class="dot-anim" dur="0.9s" begin="indefinite" fill="freeze"><mpath href="#${id}"/></animateMotion></circle>`;
-      } else if (id) {
-        // Already played: rest where the animation froze, at the arrowhead.
-        dots += `<circle class="msg-dot" r="4.5" cx="${end.x}" cy="${end.y}"/>`;
+      if (id) {
+        const flying = pulse && !still;
+        dots += `<g class="msg-dot rice-packet${cur ? '' : ' rice-live'}" aria-hidden="true"${flying ? '' : ` transform="translate(${end.x} ${end.y})"`}>` +
+          '<use href="#dsh-rice-grains"/>' +
+          (flying ? `<animateMotion class="dot-anim" dur="0.9s" begin="indefinite" fill="freeze"><mpath href="#${id}"/></animateMotion>` : '') + '</g>';
       }
     }
     const defs = '<marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse">' +
@@ -1016,6 +1013,8 @@
     // SVG animations inserted via innerHTML start on the document clock (long past),
     // so trigger the travelling dots explicitly.
     svg.querySelectorAll('.dot-anim').forEach((a) => a.beginElement?.());
+    const liveRice = svg.querySelectorAll('.rice-live');
+    if (liveRice.length) setTimeout(() => liveRice.forEach((packet) => packet.remove()), 3200);
     renderReplayBar(all, upto, current);
   }
 
@@ -1223,6 +1222,8 @@
       ringStroke: read('color-mix(in srgb, var(--sw-fg, #1d1f21) 30%, transparent)', 'rgba(29,31,33,0.30)'),
       bcastBorder: read('color-mix(in srgb, var(--sw-fg, #1d1f21) 18%, transparent)', 'rgba(29,31,33,0.18)'),
       arrow: read('color-mix(in srgb, var(--sw-fg, #1d1f21) 45%, transparent)', 'rgba(29,31,33,0.45)'),
+      rice: read('var(--rice-fill, #fffef6)', '#fffef6'),
+      riceEdge: read('var(--rice-edge, #50628e)', '#50628e'),
       font,
     };
     probe.remove();
@@ -1471,22 +1472,16 @@
       const u = 1 - t;
       const dx = u * u * geom.start.x + 2 * u * t * geom.mx + t * t * geom.end.x;
       const dy = u * u * geom.start.y + 2 * u * t * geom.my + t * t * geom.end.y;
-      if (t < 1) {
-        ctx.save();
+      // Match the three grains that represent a post in the on-screen graph.
+      ctx.fillStyle = theme.rice;
+      ctx.strokeStyle = theme.riceEdge;
+      ctx.lineWidth = 1.15;
+      for (const [x, y, rx, ry, angle] of [[-5.5,-1.3,1.85,4.15,-55],[3.75,-3.2,1.9,4.05,-63],[-.1,3.7,1.75,3.9,-80]]) {
         ctx.beginPath();
-        ctx.arc(dx, dy, 7.5, 0, Math.PI * 2);
-        ctx.fillStyle = theme.fg;
-        ctx.globalAlpha = 0.16;
+        ctx.ellipse(dx+x, dy+y, rx, ry, angle*Math.PI/180, 0, Math.PI*2);
         ctx.fill();
-        ctx.restore();
+        ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = theme.fg;
-      ctx.fill();
-      ctx.strokeStyle = theme.bg;
-      ctx.lineWidth = 2;
-      ctx.stroke();
     }
     ctx.restore();
 
