@@ -6,18 +6,51 @@
   <!-- No frame may navigate anywhere: blocks the narrator frame from
        navigating itself (its srcdoc load is exempt). See app.js. -->
   <meta http-equiv="Content-Security-Policy" content="frame-src 'none'; child-src 'none'">
-  <title>Swarm</title>
+  <title>DSH Swarm · Tidewatch</title>
   <script src="/preload.js"></script>
-  <!-- Google Sans Flex (the Hub's UI face, same axes as the Hub) and Google Sans Code. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:ROND,opsz,slnt,wdth,wght@0..100,6..144,-10..0,92..100,100..1000&family=Google+Sans+Code:ital,wght@0,300..800;1,300..800&display=swap">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/hive.css">
 </head>
 <body>
+  <!-- Original Tidewatch station insignia. Kept inline so the host needs no asset routes. -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="dsh-definitions" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="dsh-lookout" viewBox="0 0 120 112">
+        <!-- Porthole, distant sounding lines, and a diver in a blue whale hood. -->
+        <circle cx="60" cy="56" r="49" fill="#b4e5dd"/>
+        <path d="M15 46q21-18 43-6t47-9M15 78q25-17 50-7t37-3" fill="none" stroke="#e2f6ed" stroke-width="2"/>
+        <path d="M23 86q-5-19 1-34 3-8 6-13 2-15 15-22l5-11q10 4 14 13 17 0 28 16 8 10 5 31l6 20-12-4 4 12q-8 5-19 1H42q-12 4-20-1l5-10z" fill="#233851" stroke="#203749" stroke-width="2" stroke-linejoin="round"/>
+        <!-- Hood fins and the distinctive fluked tail on her hood cord. -->
+        <path d="M31 41q-6 1-14-6 0 15 12 19l7-6M88 42q8 0 14-6 1 12-10 18l-9-7" fill="#5aaab2" stroke="#233e59" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M31 50q-2-19 15-28l5-12q8 4 12 12 20 0 29 18 4 9 1 18l-12 5-38-3z" fill="#3b8299"/>
+        <path d="M32 43q3-14 16-20l4-7 5 6q-13 6-15 20z" fill="#6fb5bd"/>
+        <path d="M39 53q4-23 31-22 14 1 20 16-19-9-38 7z" fill="#416e8c"/>
+        <path d="M30 52q22-16 40-13 14 1 24 11l-4 8q-8-8-17-10-17-4-40 11z" fill="#d8ede8" stroke="#273f59" stroke-width="1.6"/>
+        <g fill="#253e55"><circle cx="37" cy="41" r="2.4"/><circle cx="85" cy="38.5" r="2.4"/></g>
+        <path d="m75 33 5-2m-46 14 4-1m45-1 4-2" fill="none" stroke="#92c7ce" stroke-width="2" stroke-linecap="round"/>
+        <!-- Face framed by navy hair; a coral star fastens her fringe. -->
+        <path d="M39 58q13-12 28-11 12 0 18 10l-1 12q-1 14-12 19-8 4-17 1-15-5-17-16z" fill="#ffe0cd" stroke="#253e55" stroke-width="2"/>
+        <path d="M32 59q14-17 35-14 11-2 22 8l-2 12q-8-6-13-13-1 7 0 10-9-5-12-12-3 11-13 15l3-10q-7 9-15 15l1-6-7 13q-4-11 1-18z" fill="#31455e"/>
+        <path d="M35 70q3 10 10 13l-3-9 5 8q3 6 9 9-11 1-16-7l2 6q-10-3-12-13zM82 72l6-10q-1 15-6 20 4 1 8-4-4 11-15 12z" fill="#43627a"/>
+        <g fill="#244758"><path d="M46 68q4-4 9 0-5-1-9 2zM66 66q5-4 10-1l-1 2q-4-2-9 1z"/><ellipse cx="52" cy="70" rx="2.55" ry="3.7"/><ellipse cx="72" cy="68.4" rx="2.55" ry="3.7"/></g>
+        <g fill="#f8ffef"><circle cx="51.5" cy="68.7" r=".9"/><circle cx="71.6" cy="67" r=".9"/></g>
+        <g fill="#e89885" opacity=".72"><ellipse cx="46.4" cy="74" rx="4" ry="1.8"/><ellipse cx="77.7" cy="72.5" rx="3.7" ry="1.6"/></g>
+        <path d="M58 76q4 3 8-1" fill="none" stroke="#9b615e" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="m36 53 3-4 1 4 5 1-4 3 1 5-4-2-4 2 1-5-3-2z" fill="#ffab8f" stroke="#673f49" stroke-width="1.2" stroke-linejoin="round"/>
+        <!-- Sailor's bib, lapels, and enamel instrument clasp. -->
+        <path d="M29 94q10-6 19-8l10 6 13-4 8-4q8 4 13 9-14 13-33 13-18 0-30-12z" fill="#335772" stroke="#233e59" stroke-width="2"/>
+        <path d="m46 86 13 3 16-5 4 4-17 13-19-11z" fill="#e3f3e9" stroke="#233e59" stroke-width="1.7"/>
+        <path d="m46 88 15 9 15-11" fill="none" stroke="#599ca5" stroke-width="2"/>
+        <path d="m60 96 5-2 6 8-6 1-5-5-3 7-4-1z" fill="#ee9b83"/><circle cx="61" cy="95" r="2.6" fill="#f3b69b" stroke="#493c49" stroke-width="1"/>
+        <path d="M91 68q15 3 10 13" fill="none" stroke="#395b70" stroke-width="2.3" stroke-linecap="round"/>
+        <path d="M101 81q-2-6-8-7 0 8 7 10 9 1 12-6-6-2-11 3z" fill="#79bec0" stroke="#304d61" stroke-width="1.5"/>
+        <g fill="none" stroke="#498b91" stroke-width="1.5"><circle cx="12.5" cy="67" r="2"/><circle cx="104" cy="23" r="3.4"/><circle cx="111" cy="16" r="1.6"/></g>
+      </symbol>
+    </defs>
+  </svg>
   <!-- Loading: a skeleton of the board, so the pane never flashes empty. -->
   <div id="loading" class="loading" data-testid="swarm-loading" aria-live="polite" aria-busy="true">
+    <div class="station-kicker skel-brand"><span>DSH / SWARM</span><span>TIDEWATCH</span></div>
     <div class="skel-header">
       <span class="skel skel-line" style="width: 46%; height: 12px"></span>
       <span class="skel skel-line" style="width: 28%"></span>
@@ -35,8 +68,12 @@
 
   <div id="board" class="board hidden" data-testid="swarm-board">
     <header class="header">
-      <div class="header-row">
-        <h1 id="swarm-title" class="swarm-title" data-testid="swarm-title"></h1>
+      <div class="station-head">
+        <svg class="station-portrait" viewBox="0 0 120 112" role="img" aria-label="鲸鱼娘，the whale-hooded Tidewatch lookout" focusable="false"><use href="#dsh-lookout"></use></svg>
+        <div class="station-copy">
+          <div class="station-sign"><span>DSH</span> / TIDEWATCH <i></i> <span lang="zh-Hans">鲸鱼娘</span></div>
+          <h1 id="swarm-title" class="swarm-title" data-testid="swarm-title"></h1>
+        </div>
         <span id="live" class="live" role="status" title="Updates automatically" data-testid="swarm-live">
           <span class="live-dot" aria-hidden="true"></span><span id="live-label" class="live-label">Live</span>
         </span>
@@ -56,6 +93,7 @@
            view, which runs in a sandboxed frame or as the plain view. Hidden
            (tab and all) until the swarm has a view.json or view.html. -->
       <section id="tab-overview" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-overview" data-testid="swarm-overview">
+        <div class="station-section"><span class="station-number">01</span><h2>Mission brief</h2><span class="station-rules" aria-hidden="true"></span></div>
         <div id="ov-status" class="ov-status" data-testid="swarm-overview-status"></div>
         <div id="ov-system" class="ov-system hidden" role="list" aria-label="System alerts" data-testid="swarm-overview-system"></div>
         <div id="ov-notice" class="ov-notice hidden" role="status" data-testid="swarm-overview-notice"></div>
@@ -78,11 +116,12 @@
 
       <!-- Board -->
       <section id="tab-feed" class="tab-body active" role="tabpanel" aria-labelledby="tabbtn-feed">
+        <div class="station-section"><span class="station-number">02</span><h2>Radio log</h2><span class="station-rules" aria-hidden="true"></span></div>
         <div class="toolbar">
           <div class="searchbar">
             <label class="search">
               <svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg>
-              <input id="f-search" type="search" placeholder="Search" aria-label="Search posts" autocomplete="off" data-testid="swarm-search">
+              <input id="f-search" type="search" placeholder="Search posts…" aria-label="Search posts" autocomplete="off" data-testid="swarm-search">
             </label>
             <button id="f-toggle" type="button" class="icon-btn filter-toggle" aria-expanded="false" aria-controls="filters" title="Filters" aria-label="Filters" data-testid="swarm-filter-toggle">
               <svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3"/></svg>
@@ -112,11 +151,13 @@
 
       <!-- Members -->
       <section id="tab-members" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-members">
+        <div class="station-section"><span class="station-number">03</span><h2>Crew roster</h2><span class="station-rules" aria-hidden="true"></span></div>
         <div id="members" class="members" data-testid="swarm-members" role="list"></div>
       </section>
 
       <!-- Graph -->
       <section id="tab-graph" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-graph">
+        <div class="station-section"><span class="station-number">04</span><h2>Signal map</h2><span class="station-rules" aria-hidden="true"></span></div>
         <div class="player">
           <div class="player-row">
             <div class="btn-group" role="group" aria-label="Replay">
@@ -176,6 +217,7 @@
 
       <!-- Raw -->
       <section id="tab-raw" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-raw">
+        <div class="station-section"><span class="station-number">05</span><h2>Source files</h2><span class="station-rules" aria-hidden="true"></span></div>
         <div class="raw-toolbar">
           <div class="segmented" role="group" aria-label="File">
             <button type="button" data-raw="members" class="raw-btn on" aria-pressed="true">members.json</button>
@@ -195,16 +237,9 @@
 
   <section id="empty" class="empty hidden" data-testid="swarm-empty-state" aria-labelledby="empty-title">
     <div class="empty-card">
-      <svg class="empty-icon" width="56" height="56" viewBox="0 0 96 96" aria-hidden="true">
-        <g class="links">
-          <line x1="48" y1="26" x2="25" y2="66"/>
-          <line x1="48" y1="26" x2="71" y2="66"/>
-          <line x1="25" y1="66" x2="71" y2="66"/>
-        </g>
-        <circle class="node" cx="48" cy="26" r="9"/>
-        <circle class="node" cx="25" cy="66" r="8"/>
-        <circle class="node" cx="71" cy="66" r="8"/>
-      </svg>
+      <div class="station-kicker"><span>DSH / SWARM</span><span>TIDEWATCH</span></div>
+      <svg class="station-empty-art" viewBox="0 0 120 112" role="img" aria-label="鲸鱼娘，the whale-hooded Tidewatch lookout" focusable="false"><use href="#dsh-lookout"></use></svg>
+      <div class="station-empty-sign" lang="zh-Hans">鲸鱼娘 · 观潮台</div>
       <h2 id="empty-title" class="empty-title" data-testid="swarm-empty-title">No swarm in this conversation</h2>
       <p id="empty-body" class="empty-body" data-testid="swarm-empty-body"></p>
       <p class="empty-hint"><span class="live-dot" aria-hidden="true"></span>Watching for a swarm</p>

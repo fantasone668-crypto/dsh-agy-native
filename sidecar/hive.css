@@ -461,3 +461,29 @@
 /* With the hive drawn, the mention graph, its legend and its two switches step aside. */
 #tab-graph.hive-on #graph, #tab-graph.hive-on .graph-legend, #tab-graph.hive-on .player .switch { display: none; }
 @media (prefers-reduced-motion: reduce) { .pane .hv-bee, .pane .hv-bee.working .beebox, .pane .hv-ln.wait, .pane .hv-svg.fresh .hv-ln.beam { transition: none; animation: none; } }
+
+/* Tidewatch field sheets: keep all team-state markers and per-member IDs. */
+.pane .o2 :is(.o2-card,.o2-lead,.o2-goal,.o2-run,.o2-prog,.o2-th,.o2-reel,.hv-card) { border-radius:12px; }
+.pane .o2-goal,.pane .o2-lead { border-top:2px solid var(--sw-primary); }
+.pane .o2-glbl { font-family:var(--sw-mono);color:var(--sw-primary);letter-spacing:.08em; }
+.pane .o2 .o2-h { color:var(--station-ink); }
+.pane .o2 .o2-h em { font:500 11px var(--sw-mono); }
+.pane .o2-tile { outline:1px solid var(--sw-card-border);outline-offset:-1px; }
+@media(max-width:420px) {
+  .pane .o2-who { flex-wrap:wrap; }
+  .pane .hv-card { padding:10px 12px; }
+}
+.pane .o2-msearch { height:36px;background:var(--sw-card);border:1px solid var(--sw-border);border-radius:10px; }
+.pane .o2-msearch:focus-within { outline:2px solid var(--sw-ring);outline-offset:-2px; }
+.pane .o2-mlist { gap:6px; }
+.pane .o2-mrow.bees { margin:0;background:var(--sw-card);border:1px solid var(--sw-card-border);border-radius:12px; }
+.pane .o2-mrow.bees:hover { background:color-mix(in srgb,var(--sw-card) 96%,var(--sw-primary)); }
+.pane .o2-mrow.bees:focus-visible { outline:2px solid var(--sw-ring);outline-offset:1px; }
+.pane .o2-mauth { min-width:0;overflow:hidden;text-overflow:ellipsis; }
+.pane .o2-mright { max-width:55%; }
+.pane .o2-mts { max-width:100%;overflow:hidden;text-overflow:ellipsis; }
+.pane .o2-msec { font-family:var(--sw-mono);color:var(--station-ink); }
+@media(max-width:420px) {
+  .pane .o2-mhead { flex-wrap:wrap;row-gap:0; }
+  .pane .o2-mwho { flex:1 1 auto;flex-wrap:wrap;column-gap:5px; }
+}

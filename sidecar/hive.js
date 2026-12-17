@@ -3,7 +3,7 @@
  *
  * Renders the narrator's goal, threads, running tasks and progress (Overview)
  * and the member list (Members) from the /api/swarm snapshot app.js already
- * polls. Members are drawn as pixel bees. app.js calls
+ * polls. Members are drawn as original pixel whale-hood lookouts. app.js calls
  * window.SwarmHive.update(snapshot, element, {view: 'overview' | 'cards'}).
  * Every string from the board or the narrator goes through esc().
  */
@@ -31,47 +31,48 @@
   const tileTint = n => `color-mix(in srgb, ${tcol(n)} 22%, var(--sw-card, #fff))`;
   const hexBG = n => n==='coordinator' ? `background:#1C1B22 url('data:image/svg+xml,${HEXD}')` : `background:${tileTint(n)}`;
 
-  function drawBee(cv, name, state, frame){
-    const W=22,H=18; cv.width=W; cv.height=H; const c=cv.getContext('2d'); c.imageSmoothingEnabled=false; c.clearRect(0,0,W,H);
-    const R=ramp(name), queen=name==='coordinator', landed=(state==='parked'||state==='landed'), asleep=state==='parked';
-    const P=(x,y,col)=>{ if(x<0||y<0||x>=W||y>=H) return; c.fillStyle=col; c.fillRect(x,y,1,1); };
-    const cx=11, cy=10.5, rx=7.3, ry=4.8;
-    const inside=(x,y)=>{ const nx=(x+0.5-cx)/rx, ny=(y+0.5-cy)/ry; return nx*nx+ny*ny<=1; };
-    let L=[-0.42,-0.62,0.66]; const Ln=Math.hypot(...L); L=L.map(v=>v/Ln);
-    const N4=[[1,0],[-1,0],[0,1],[0,-1]];
-    const rows=(spec)=>{ const pts=[]; spec.forEach(([y,x0,x1])=>{ for(let x=x0;x<=x1;x++) pts.push([x,y]); }); return pts; };
-    const drawWing=(pts, glint)=>{ const set=new Set(pts.map(p=>p.join(','))); pts.forEach(([x,y])=>{ const edge=N4.some(([dx,dy])=>!set.has((x+dx)+','+(y+dy))); P(x,y, edge?'rgba(140,160,192,0.9)':'rgba(255,255,255,0.72)'); });
-      if(glint){ const tl=pts.filter(([x,y])=>!N4.some(([dx,dy])=>!set.has((x+dx)+','+(y+dy)))).sort((a,b)=>(a[1]-b[1])||(a[0]-b[0])); if(tl[0]) P(tl[0][0],tl[0][1],'#FFFFFF'); } };
-    let back=null, front;
-    if(landed){ front=rows([[5,14,17],[6,13,18]]); }
-    else if(frame===0){ back=rows([[1,16,17],[2,16,18],[3,15,18],[4,15,17],[5,15,16]]); front=rows([[0,13,14],[1,12,15],[2,11,15],[3,11,14],[4,11,13],[5,11,12]]); }
-    else { back=rows([[3,16,18],[4,15,19],[5,16,18]]); front=rows([[3,13,16],[4,12,17],[5,12,17],[6,13,15]]); }
-    if(back) drawWing(back,false);
-    const stripe=(x,y)=>{ const ny=(y+0.5-cy)/ry; const u=x+0.5+1.15*ny*ny; return (u>10.6&&u<12.5)||(u>14.3&&u<16.1)||(u>17.9); };
-    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-      if(!inside(x,y)) continue;
-      const nx=(x+0.5-cx)/rx, ny=(y+0.5-cy)/ry, rr=Math.min(1,nx*nx+ny*ny), nz=Math.sqrt(1-rr);
-      const I=nx*L[0]+ny*L[1]+nz*L[2];
-      P(x,y, stripe(x,y) ? (I>0.80?R.skh : I>0.30?R.sk : R.skd) : (I>0.965?R.spec : I>0.78?R.hi : I>0.26?R.mid : R.sh));
+  // Original 22x18 Tidewatch crew portrait. Preserve the original canvas,
+  // stable member hues, frame contract, role cue, and parked/active states.
+  // D: piping, M/H/S: hood shades, W: whale belly, N: fringe, F: face.
+  const lookoutPixels = [
+    '..........DD..........',
+    '.........DMHD.........',
+    '.......DDMHHMDDD......',
+    '.....DDMHHMMHMMMD.....',
+    '....DMHHMMMMMMSMMD....',
+    '...DMMMDMMMMMMDMMSD...',
+    '.DDMMSMMMMMMMMMMSMDDD.',
+    '..DDSSWWWWWWWWWSSMDD..',
+    '...DDNNNFFFNNNFNDDD...',
+    '...DNNNFFFNNFFFNNND...',
+    '...DNNFFEFNFFEFNNND...',
+    '...DNNFFEFFFFEFFNND...',
+    '...DNNFCFFFFFFCFNND...',
+    '..DNNNNFFFRRFFFNNNND..',
+    '...DDNNNFFFFFFNNNDD...',
+    '.....DDMWFFFFWMDD.....',
+    '....DMMSSWWWWSSMMD....',
+    '.....DDDDSRRSDDDD.....',
+  ];
+  function drawBee(cv, name, state, frame) {
+    cv.width=22; cv.height=18;
+    const c=cv.getContext('2d'), r=ramp(name), lead=name==='coordinator';
+    const colors={D:'#263f51',M:lead?'#4d98a9':r.mid,H:lead?'#9cd3d0':r.hi,
+      S:lead?'#346779':r.sh,W:'#dbf0e5',N:'#36475c',F:'#ffe1c9',E:'#244659',
+      R:'#bd746b',C:'#eba18a'};
+    function px(x,y,col){c.fillStyle=col;c.fillRect(x,y,1,1);}
+    lookoutPixels.forEach((row,y)=>{for(let x=0;x<row.length;x++){
+      const ch=row[x];if(ch!=='.')px(x,y,colors[ch]);
+    }});
+    if(state==='parked'){
+      for(const x of [8,13]){px(x,10,colors.F);px(x-1,11,colors.E);}
+    }else{px(8,10,'#f6fff1');px(13,10,'#f6fff1');}
+    // The watch captain wears a four-point coral enamel star on the hood.
+    if(lead){for(const [x,y] of [[5,7],[4,8],[5,8],[6,8],[5,9]])px(x,y,'#ffa88d');px(5,8,'#ffe7ae');}
+    // Active frames shift the signal bubbles, not the head or hit target.
+    if(state!=='landed' && state!=='parked'){
+      px(18,frame?2:3,'#8cd0cb');px(20,frame?0:1,'#5fa4ad');
     }
-    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-      if(inside(x,y)) continue;
-      const nbs=N4.filter(([dx,dy])=>inside(x+dx,y+dy)); if(!nbs.length) continue;
-      const nx=(x+0.5-cx)/rx, ny=(y+0.5-cy)/ry, n=Math.hypot(nx,ny); const d=(nx/n)*L[0]+(ny/n)*L[1];
-      const nextToStripe=nbs.some(([dx,dy])=>stripe(x+dx,y+dy));
-      P(x,y, (d>0.5 && !nextToStripe) ? R.sh : R.ol);
-    }
-    // stinger
-    P(19,10,R.ol); P(20,10,R.ol);
-    // face
-    if(asleep){ P(6,10,R.ol); P(7,10,R.ol); }
-    else { P(6,9,'#FFFFFF'); P(7,9,R.skd); P(6,10,R.skd); P(7,10,R.skd); }
-    P(5,11,'rgba(255,128,150,0.55)'); P(4,11,'rgba(255,128,150,0.35)');
-    // antennae or crown
-    if(queen){ const g1='#F7CE5B', g2='#FFE9A6', g3='#C98A2B'; [[5,5],[6,5],[7,5],[8,5],[9,5]].forEach(([x,y])=>P(x,y,g1)); P(5,4,g2); P(7,4,g2); P(9,4,g2); P(7,3,g2); P(5,5,g3); P(9,5,g3); P(7,5,'#E4566A'); }
-    else { [[7,5],[6,4],[5,3]].forEach(([x,y])=>P(x,y,R.ol)); P(4,3,R.sk); [[9,5],[9,4],[9,3]].forEach(([x,y])=>P(x,y,R.ol)); P(8,2,R.sk); }
-    drawWing(front,true);
-    if(asleep){ const z='#8C90A6'; [[0,0],[1,0],[2,0],[3,0],[2,1],[1,2],[0,3],[1,3],[2,3],[3,3]].forEach(([x,y])=>P(x,y,z)); }
   }
   const spriteTag = (n, state) => `<span class="beebox" data-state="${esc(state||'working')}"><span class="beewrap" data-bee="${esc(n)}" data-state="${esc(state||'working')}"><canvas></canvas><canvas></canvas></span><i class="gsh"></i></span>`;
   function paintSprites(el){ el.querySelectorAll('.beewrap').forEach(w=>{ const [a,b]=w.querySelectorAll('canvas'); drawBee(a, w.dataset.bee, w.dataset.state, 0); drawBee(b, w.dataset.bee, w.dataset.state, 1); }); }
