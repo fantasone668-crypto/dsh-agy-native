@@ -1,0 +1,11 @@
+node_modules/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.dsh/
+.agents/worktrees/
+.swarm_blackboard_*.md
+.DS_Store
+Thumbs.db

@@ -1,0 +1,49 @@
+{
+  "name": "dsh-agy-native",
+  "version": "2.1.0",
+  "description": "DeepSeek Harness 0.3 orchestration bundle: isolated per-session /swarm, durable /teamwork blackboard, /boost specialists, a guarded Planner/Executor orchestrator, a protocol-level /persistent long-task mode, prompt commands, and a native Swarm board panel.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "antigravity",
+    "swarm",
+    "teamwork",
+    "boost",
+    "orchestrator",
+    "persistent"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/suite.test.mjs test/swarm.test.mjs test/swarm-recovery.test.mjs test/teamwork.test.mjs test/boost.test.mjs test/orchestrator.test.mjs test/persistent.test.mjs test/commands.test.mjs test/board-route.test.mjs test/client.test.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "src/*.js",
+    "sidecar/*"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

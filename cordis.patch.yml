@@ -1,0 +1,4 @@
+# Antigravity-native multi-agent & orchestration suite for any DSH profile.
+- insert:
+    - id: agy-native
+      name: 'dsh-agy-native'
