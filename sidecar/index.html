@@ -1,23 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-cast-skin="deepseek">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- No frame may navigate anywhere: blocks the narrator frame from
        navigating itself (its srcdoc load is exempt). See app.js. -->
   <meta http-equiv="Content-Security-Policy" content="frame-src 'none'; child-src 'none'">
-  <title>Swarm</title>
+  <title>DSH Swarm · Rice Relay</title>
   <script src="/preload.js"></script>
-  <!-- Google Sans Flex (the Hub's UI face, same axes as the Hub) and Google Sans Code. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:ROND,opsz,slnt,wdth,wght@0..100,6..144,-10..0,92..100,100..1000&family=Google+Sans+Code:ital,wght@0,300..800;1,300..800&display=swap">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/hive.css">
 </head>
 <body>
+  <!-- Transfer glyphs are populated by the shared SVG/Canvas table in hive.js. -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="dsh-definitions" aria-hidden="true" focusable="false"><defs></defs></svg>
   <!-- Loading: a skeleton of the board, so the pane never flashes empty. -->
   <div id="loading" class="loading" data-testid="swarm-loading" aria-live="polite" aria-busy="true">
+    <div class="station-kicker skel-brand"><span>DSH / SWARM</span><span>RICE RELAY</span></div>
     <div class="skel-header">
       <span class="skel skel-line" style="width: 46%; height: 12px"></span>
       <span class="skel skel-line" style="width: 28%"></span>
@@ -35,8 +34,13 @@
 
   <div id="board" class="board hidden" data-testid="swarm-board">
     <header class="header">
-      <div class="header-row">
-        <h1 id="swarm-title" class="swarm-title" data-testid="swarm-title"></h1>
+      <div class="station-head">
+        <span id="dsh-lookout" data-theme-avatar class="cast-avatar cast-deepseek station-portrait" role="img" aria-label="鲸鱼娘 / DeepSeek"><span class="cast-fallback" aria-hidden="true">D</span></span>
+        <div class="station-copy">
+          <div class="station-sign"><span>DSH</span> / <span data-theme-edition>RICE RELAY</span></div>
+          <h1 id="swarm-title" class="swarm-title" data-testid="swarm-title"></h1>
+          <button type="button" class="theme-open" data-theme-open aria-haspopup="dialog" aria-controls="theme-picker" lang="zh-Hans"><span data-theme-name>鲸鱼娘</span><span class="theme-open-action">切换角色</span><span aria-hidden="true" class="theme-chevron"></span></button>
+        </div>
         <span id="live" class="live" role="status" title="Updates automatically" data-testid="swarm-live">
           <span class="live-dot" aria-hidden="true"></span><span id="live-label" class="live-label">Live</span>
         </span>
@@ -56,6 +60,7 @@
            view, which runs in a sandboxed frame or as the plain view. Hidden
            (tab and all) until the swarm has a view.json or view.html. -->
       <section id="tab-overview" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-overview" data-testid="swarm-overview">
+        <div class="station-section"><span class="station-number">01</span><h2>Mission brief</h2><span class="station-rules" aria-hidden="true"></span></div>
         <div id="ov-status" class="ov-status" data-testid="swarm-overview-status"></div>
         <div id="ov-system" class="ov-system hidden" role="list" aria-label="System alerts" data-testid="swarm-overview-system"></div>
         <div id="ov-notice" class="ov-notice hidden" role="status" data-testid="swarm-overview-notice"></div>
@@ -78,11 +83,12 @@
 
       <!-- Board -->
       <section id="tab-feed" class="tab-body active" role="tabpanel" aria-labelledby="tabbtn-feed">
+        <div class="station-section"><span class="station-number">02</span><h2>Radio log</h2><span class="station-rules" aria-hidden="true"></span></div>
         <div class="toolbar">
           <div class="searchbar">
             <label class="search">
               <svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg>
-              <input id="f-search" type="search" placeholder="Search" aria-label="Search posts" autocomplete="off" data-testid="swarm-search">
+              <input id="f-search" type="search" placeholder="Search posts…" aria-label="Search posts" autocomplete="off" data-testid="swarm-search">
             </label>
             <button id="f-toggle" type="button" class="icon-btn filter-toggle" aria-expanded="false" aria-controls="filters" title="Filters" aria-label="Filters" data-testid="swarm-filter-toggle">
               <svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3"/></svg>
@@ -112,11 +118,31 @@
 
       <!-- Members -->
       <section id="tab-members" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-members">
+        <div class="station-section"><span class="station-number">03</span><h2>Crew roster</h2><span class="station-rules" aria-hidden="true"></span></div>
+        <details class="cast-gallery" open>
+          <summary class="cast-summary">
+            <span class="cast-kicker">CAST / 08</span>
+            <span class="cast-heading" lang="zh-Hans">角色图鉴</span>
+            <span class="cast-expander" aria-hidden="true"></span>
+          </summary>
+          <ul class="cast-list" aria-label="Eight AI fan characters">
+            <li><button type="button" class="cast-choice" data-cast="claude"><span class="cast-avatar cast-claude" aria-hidden="true"><span class="cast-fallback">C</span></span><span class="cast-label">Claude</span></button></li>
+            <li><button type="button" class="cast-choice" data-cast="gpt"><span class="cast-avatar cast-gpt" aria-hidden="true"><span class="cast-fallback">G</span></span><span class="cast-label">GPT</span></button></li>
+            <li><button type="button" class="cast-choice" data-cast="gemini"><span class="cast-avatar cast-gemini" aria-hidden="true"><span class="cast-fallback">G</span></span><span class="cast-label">Gemini</span></button></li>
+            <li><button type="button" class="cast-choice" data-cast="doubao"><span class="cast-avatar cast-doubao" aria-hidden="true"><span class="cast-fallback">豆</span></span><span class="cast-label" lang="zh-Hans">豆包</span></button></li>
+            <li><button type="button" class="cast-choice" data-cast="deepseek"><span class="cast-avatar cast-deepseek" aria-hidden="true"><span class="cast-fallback">鲸</span></span><span class="cast-label" lang="zh-Hans">鲸鱼娘<span class="cast-alias" lang="en">DeepSeek</span></span></button></li>
+            <li><button type="button" class="cast-choice" data-cast="kimi"><span class="cast-avatar cast-kimi" aria-hidden="true"><span class="cast-fallback">K</span></span><span class="cast-label">Kimi</span></button></li>
+            <li><button type="button" class="cast-choice" data-cast="glm"><span class="cast-avatar cast-glm" aria-hidden="true"><span class="cast-fallback">G</span></span><span class="cast-label">GLM</span></button></li>
+            <li><button type="button" class="cast-choice" data-cast="minimax"><span class="cast-avatar cast-minimax" aria-hidden="true"><span class="cast-fallback">M</span></span><span class="cast-label">MiniMax</span></button></li>
+          </ul>
+          <p class="cast-note" lang="zh-Hans">外观主题 · 成员徽记按已知模型显示</p>
+        </details>
         <div id="members" class="members" data-testid="swarm-members" role="list"></div>
       </section>
 
       <!-- Graph -->
       <section id="tab-graph" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-graph">
+        <div class="station-section"><span class="station-number">04</span><h2>Signal map</h2><span class="station-feature" data-theme-signal lang="zh-Hans">大米饭传输</span><span class="station-rules" aria-hidden="true"></span></div>
         <div class="player">
           <div class="player-row">
             <div class="btn-group" role="group" aria-label="Replay">
@@ -164,8 +190,9 @@
           </div>
         </div>
         <div id="hive" data-testid="swarm-hive"></div>
-        <svg id="graph" class="graph" data-testid="swarm-graph" preserveAspectRatio="xMidYMin meet" role="img" aria-label="Who @mentions whom"></svg>
+        <svg id="graph" class="graph" data-testid="swarm-graph" preserveAspectRatio="xMidYMin meet" role="img" data-transfer-graph="mentions" aria-label="Who @mentions whom"></svg>
         <div class="graph-legend" aria-hidden="true">
+          <span class="legend-item"><svg class="transfer-legend" viewBox="-14 -10 28 20" width="24" height="18" aria-hidden="true"><use data-transfer-glyph href="#dsh-rice-grains"/></svg><span lang="zh-Hans" data-transfer-label>大米饭 · 已发消息</span></span>
           <span class="legend-item"><svg width="22" height="8" viewBox="0 0 24 8"><path d="M1 4h18" class="lg-solid"/><path d="M17 1l5 3-5 3z" class="lg-head"/></svg>@mention, width = count</span>
           <span class="legend-item"><svg width="22" height="8" viewBox="0 0 24 8"><path d="M1 4h18" class="lg-dash"/><path d="M17 1l5 3-5 3z" class="lg-head"/></svg>via @all</span>
           <span class="legend-item"><svg width="16" height="10" viewBox="0 0 16 10"><rect x="1" y="1" width="14" height="8" rx="4" class="lg-ring"/></svg>posted with no mention</span>
@@ -176,6 +203,7 @@
 
       <!-- Raw -->
       <section id="tab-raw" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-raw">
+        <div class="station-section"><span class="station-number">05</span><h2>Source files</h2><span class="station-rules" aria-hidden="true"></span></div>
         <div class="raw-toolbar">
           <div class="segmented" role="group" aria-label="File">
             <button type="button" data-raw="members" class="raw-btn on" aria-pressed="true">members.json</button>
@@ -195,21 +223,35 @@
 
   <section id="empty" class="empty hidden" data-testid="swarm-empty-state" aria-labelledby="empty-title">
     <div class="empty-card">
-      <svg class="empty-icon" width="56" height="56" viewBox="0 0 96 96" aria-hidden="true">
-        <g class="links">
-          <line x1="48" y1="26" x2="25" y2="66"/>
-          <line x1="48" y1="26" x2="71" y2="66"/>
-          <line x1="25" y1="66" x2="71" y2="66"/>
-        </g>
-        <circle class="node" cx="48" cy="26" r="9"/>
-        <circle class="node" cx="25" cy="66" r="8"/>
-        <circle class="node" cx="71" cy="66" r="8"/>
-      </svg>
+      <div class="station-kicker"><span>DSH / SWARM</span><button type="button" class="theme-open" data-theme-open aria-haspopup="dialog" aria-controls="theme-picker" lang="zh-Hans"><span data-theme-name>鲸鱼娘</span><span class="theme-open-action">切换角色</span><span aria-hidden="true" class="theme-chevron"></span></button></div>
+      <span data-theme-avatar class="cast-avatar cast-deepseek station-empty-art" role="img" aria-label="鲸鱼娘 / DeepSeek"><span class="cast-fallback" aria-hidden="true">D</span></span>
+      <div class="station-empty-sign" data-theme-welcome lang="zh-Hans">鲸鱼娘 · 大白饭</div>
       <h2 id="empty-title" class="empty-title" data-testid="swarm-empty-title">No swarm in this conversation</h2>
       <p id="empty-body" class="empty-body" data-testid="swarm-empty-body"></p>
       <p class="empty-hint"><span class="live-dot" aria-hidden="true"></span>Watching for a swarm</p>
     </div>
   </section>
+
+  <dialog id="theme-picker" class="cast-preview theme-picker" aria-labelledby="theme-picker-title">
+    <div class="cast-preview-header">
+      <h2 id="theme-picker-title" lang="zh-Hans">切换角色主题</h2>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="关闭主题选择">
+        <svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button></form>
+    </div>
+    <p class="theme-picker-intro" lang="zh-Hans">只换面板外观，不切换模型。</p>
+    <div class="theme-grid"></div>
+  </dialog>
+  <dialog id="cast-preview" class="cast-preview" aria-labelledby="cast-preview-title">
+    <div class="cast-preview-header">
+      <h2 id="cast-preview-title"></h2>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="Close portrait" autofocus>
+        <svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button></form>
+    </div>
+    <div class="cast-preview-art"></div>
+    <p class="cast-preview-note" lang="zh-Hans">同人形象 · 非官方</p>
+  </dialog>
 
   <div id="gif-modal" class="gif-modal hidden" role="dialog" aria-modal="true" aria-labelledby="gif-modal-title" data-testid="swarm-gif-modal">
     <div class="gif-modal-card">

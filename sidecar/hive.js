@@ -3,7 +3,7 @@
  *
  * Renders the narrator's goal, threads, running tasks and progress (Overview)
  * and the member list (Members) from the /api/swarm snapshot app.js already
- * polls. Members are drawn as pixel bees. app.js calls
+ * polls. Member avatars reflect the model family reported by the roster. app.js calls
  * window.SwarmHive.update(snapshot, element, {view: 'overview' | 'cards'}).
  * Every string from the board or the narrator goes through esc().
  */
@@ -15,75 +15,279 @@
   const people = sc => Object.entries(sc.members).filter(([n, x]) => !x.system);
   const ORDER = {needs_you: 0, working: 1, waiting_on: 2, parked: 3};
 
-  /* ---------- pixel bees ---------- */
-  const HUE = {coordinator:46};
-  function hsl2hex(h,s,l){ h=((h%360)+360)%360; s/=100; l/=100; const k=n=>(n+h/30)%12; const a=s*Math.min(l,1-l); const f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1))); return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join(''); }
-  const shiftHue=(h,target,amt)=>{ const d=((target-h+540)%360)-180; return h+d*amt; };
-  function ramp(n){ const h=hueOf(n); return {
-    spec: hsl2hex(shiftHue(h,55,0.28), 96, 90), hi: hsl2hex(shiftHue(h,55,0.18), 90, 74), mid: hsl2hex(h, 78, 60),
-    sh: hsl2hex(shiftHue(h,265,0.22), 58, 44), ol: hsl2hex(shiftHue(h,265,0.35), 42, 19),
-    skh: hsl2hex(shiftHue(h,265,0.15), 20, 30), sk: hsl2hex(shiftHue(h,265,0.3), 24, 18), skd: hsl2hex(shiftHue(h,265,0.45), 32, 10) }; }
-  const tcol = n => hsl2hex(hueOf(n), 78, 60);
-  const hueOf = n => HUE[n] ?? [12,150,262,330,196,228,96,28,290,175,350,60][hash(String(n))%12];
-  const hash = s => [...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0, 7);
-  const HEXD = (s => encodeURIComponent(s).replace(/'/g, '%27'))(`<svg xmlns='http://www.w3.org/2000/svg' width='28' height='24.25' viewBox='0 0 28 24.25'><path d='M14 0l12.12 7v14l-12.12 7L1.88 21V7z' fill='none' stroke='rgba(255,255,255,0.08)' stroke-width='1.2'/></svg>`);
-  // Tiles tint the host card color so they work in light and dark themes.
-  const tileTint = n => `color-mix(in srgb, ${tcol(n)} 22%, var(--sw-card, #fff))`;
-  const hexBG = n => n==='coordinator' ? `background:#1C1B22 url('data:image/svg+xml,${HEXD}')` : `background:${tileTint(n)}`;
-
-  function drawBee(cv, name, state, frame){
-    const W=22,H=18; cv.width=W; cv.height=H; const c=cv.getContext('2d'); c.imageSmoothingEnabled=false; c.clearRect(0,0,W,H);
-    const R=ramp(name), queen=name==='coordinator', landed=(state==='parked'||state==='landed'), asleep=state==='parked';
-    const P=(x,y,col)=>{ if(x<0||y<0||x>=W||y>=H) return; c.fillStyle=col; c.fillRect(x,y,1,1); };
-    const cx=11, cy=10.5, rx=7.3, ry=4.8;
-    const inside=(x,y)=>{ const nx=(x+0.5-cx)/rx, ny=(y+0.5-cy)/ry; return nx*nx+ny*ny<=1; };
-    let L=[-0.42,-0.62,0.66]; const Ln=Math.hypot(...L); L=L.map(v=>v/Ln);
-    const N4=[[1,0],[-1,0],[0,1],[0,-1]];
-    const rows=(spec)=>{ const pts=[]; spec.forEach(([y,x0,x1])=>{ for(let x=x0;x<=x1;x++) pts.push([x,y]); }); return pts; };
-    const drawWing=(pts, glint)=>{ const set=new Set(pts.map(p=>p.join(','))); pts.forEach(([x,y])=>{ const edge=N4.some(([dx,dy])=>!set.has((x+dx)+','+(y+dy))); P(x,y, edge?'rgba(140,160,192,0.9)':'rgba(255,255,255,0.72)'); });
-      if(glint){ const tl=pts.filter(([x,y])=>!N4.some(([dx,dy])=>!set.has((x+dx)+','+(y+dy)))).sort((a,b)=>(a[1]-b[1])||(a[0]-b[0])); if(tl[0]) P(tl[0][0],tl[0][1],'#FFFFFF'); } };
-    let back=null, front;
-    if(landed){ front=rows([[5,14,17],[6,13,18]]); }
-    else if(frame===0){ back=rows([[1,16,17],[2,16,18],[3,15,18],[4,15,17],[5,15,16]]); front=rows([[0,13,14],[1,12,15],[2,11,15],[3,11,14],[4,11,13],[5,11,12]]); }
-    else { back=rows([[3,16,18],[4,15,19],[5,16,18]]); front=rows([[3,13,16],[4,12,17],[5,12,17],[6,13,15]]); }
-    if(back) drawWing(back,false);
-    const stripe=(x,y)=>{ const ny=(y+0.5-cy)/ry; const u=x+0.5+1.15*ny*ny; return (u>10.6&&u<12.5)||(u>14.3&&u<16.1)||(u>17.9); };
-    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-      if(!inside(x,y)) continue;
-      const nx=(x+0.5-cx)/rx, ny=(y+0.5-cy)/ry, rr=Math.min(1,nx*nx+ny*ny), nz=Math.sqrt(1-rr);
-      const I=nx*L[0]+ny*L[1]+nz*L[2];
-      P(x,y, stripe(x,y) ? (I>0.80?R.skh : I>0.30?R.sk : R.skd) : (I>0.965?R.spec : I>0.78?R.hi : I>0.26?R.mid : R.sh));
-    }
-    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-      if(inside(x,y)) continue;
-      const nbs=N4.filter(([dx,dy])=>inside(x+dx,y+dy)); if(!nbs.length) continue;
-      const nx=(x+0.5-cx)/rx, ny=(y+0.5-cy)/ry, n=Math.hypot(nx,ny); const d=(nx/n)*L[0]+(ny/n)*L[1];
-      const nextToStripe=nbs.some(([dx,dy])=>stripe(x+dx,y+dy));
-      P(x,y, (d>0.5 && !nextToStripe) ? R.sh : R.ol);
-    }
-    // stinger
-    P(19,10,R.ol); P(20,10,R.ol);
-    // face
-    if(asleep){ P(6,10,R.ol); P(7,10,R.ol); }
-    else { P(6,9,'#FFFFFF'); P(7,9,R.skd); P(6,10,R.skd); P(7,10,R.skd); }
-    P(5,11,'rgba(255,128,150,0.55)'); P(4,11,'rgba(255,128,150,0.35)');
-    // antennae or crown
-    if(queen){ const g1='#F7CE5B', g2='#FFE9A6', g3='#C98A2B'; [[5,5],[6,5],[7,5],[8,5],[9,5]].forEach(([x,y])=>P(x,y,g1)); P(5,4,g2); P(7,4,g2); P(9,4,g2); P(7,3,g2); P(5,5,g3); P(9,5,g3); P(7,5,'#E4566A'); }
-    else { [[7,5],[6,4],[5,3]].forEach(([x,y])=>P(x,y,R.ol)); P(4,3,R.sk); [[9,5],[9,4],[9,3]].forEach(([x,y])=>P(x,y,R.ol)); P(8,2,R.sk); }
-    drawWing(front,true);
-    if(asleep){ const z='#8C90A6'; [[0,0],[1,0],[2,0],[3,0],[2,1],[1,2],[0,3],[1,3],[2,3],[3,3]].forEach(([x,y])=>P(x,y,z)); }
+  /* ---------- Cast portraits ---------- */
+  const hsl2hex=(h,s,l)=>{ h=((h%360)+360)%360; s/=100; l/=100; const k=n=>(n+h/30)%12; const a=s*Math.min(l,1-l); const f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1))); return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join(''); };
+  const hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+  const tcol=n=>hsl2hex(n==='coordinator' ? 46 : [12,150,262,330,196,228,96,28,290,175,350,60][hash(String(n))%12],78,60);
+  const hexBG=n=>`background:color-mix(in srgb, ${tcol(n)} 14%, var(--sw-card, #fff))`;
+  const CAST = [
+    ['claude','C',/^(?:claude)(?:[-_.:@]|$)/],
+    ['gpt','G',/^(?:gpt|chatgpt)(?:[-_.:@]|$)/],
+    ['gemini','G',/^gemini(?:[-_.:@]|$)/],
+    ['doubao','豆',/^(?:doubao|豆包)(?:[-_.:@]|$)/],
+    ['deepseek','鲸',/^deepseek(?:[-_.:@]|$)/],
+    ['kimi','K',/^(?:kimi|moonshot-v[0-9]+)(?:[-_.:@]|$)/],
+    ['glm','G',/^(?:glm|chatglm)(?:[-_.:@]|$)/],
+    ['minimax','M',/^minimax(?:[-_.:@]|$)/],
+  ];
+  function castProfile(model) {
+    if (typeof model !== 'string') return null;
+    const id=model.trim().toLowerCase().split('/').at(-1);
+    return CAST.find(([, , re])=>re.test(id)) || null;
   }
-  const spriteTag = (n, state) => `<span class="beebox" data-state="${esc(state||'working')}"><span class="beewrap" data-bee="${esc(n)}" data-state="${esc(state||'working')}"><canvas></canvas><canvas></canvas></span><i class="gsh"></i></span>`;
-  function paintSprites(el){ el.querySelectorAll('.beewrap').forEach(w=>{ const [a,b]=w.querySelectorAll('canvas'); drawBee(a, w.dataset.bee, w.dataset.state, 0); drawBee(b, w.dataset.bee, w.dataset.state, 1); }); }
-
-  // Board avatars: one still (landed) bee per name, drawn once and reused as an <img>.
-  const beeImgs = new Map();
-  function beeImg(n){
-    if(!beeImgs.has(n)){ const cv=document.createElement('canvas'); drawBee(cv, n, 'landed', 0); beeImgs.set(n, cv.toDataURL()); }
-    return beeImgs.get(n);
+  function avatarMarkup(name, model, cls='') {
+    const profile=castProfile(model);
+    const face=profile ? profile[1] : ([...String(name||'?').trim()][0]||'?').toUpperCase();
+    return `<span class="cast-avatar cast-${profile?.[0]||'neutral'}${cls ? ' '+cls : ''}" aria-hidden="true"><span class="cast-fallback">${esc(face)}</span></span>`;
   }
+  const modelOf=n=>S.live?.members?.[n]?.model;
+  const spriteTag=(n,state,model=modelOf(n))=>`<span class="beebox" data-state="${esc(state||'working')}"><span class="cast-overlay">${avatarMarkup(n,model)}</span><i class="gsh"></i></span>`;
 
-  // Nudge each bee onto the device pixel grid so the sprites stay crisp. Reads
+  // The cast is an optional gallery, not a set of agent or model controls.
+  const gallery=document.querySelector('.cast-gallery');
+  const portrait=document.getElementById('cast-preview');
+  gallery?.addEventListener('click',(event)=>{
+    const b=event.target.closest('button[data-cast]');
+    if (!b || !portrait) return;
+    const profile=CAST.find(([id])=>id===b.dataset.cast);
+    if (!profile) return;
+    portrait.querySelector('.cast-preview-art').innerHTML=avatarMarkup('',profile[0]);
+    const title=portrait.querySelector('#cast-preview-title');
+    title.textContent=b.querySelector('.cast-label').firstChild?.textContent.trim()||profile[0];
+    if (profile[0]==='deepseek') title.textContent+=' / DeepSeek';
+    portrait.showModal();
+  });
+
+  // Theme is a local presentation preference. It is independent of the
+  // conversation, any agent model, replay state, or host theme synchronization.
+  const SKINS = {
+    claude:   ['Claude','金叶书房','GOLDEN LIBRARY'],
+    gpt:      ['GPT','银龙庭','SILVER COURT'],
+    gemini:   ['Gemini','双星观测站','TWIN STARS'],
+    doubao:   ['豆包','晴空电台','BUN FM'],
+    deepseek: ['鲸鱼娘','大白饭','RICE RELAY'],
+    kimi:     ['Kimi','月下银笛','MOON FLUTE'],
+    glm:      ['GLM','夜色书阁','NIGHT ARCHIVE'],
+    minimax:  ['MiniMax','晚霞片场','SUNSET STUDIO'],
+  };
+  const themeStorage='dsh.agy.sidecar.castTheme.v1';
+  const themePicker=document.getElementById('theme-picker');
+  const choices=themePicker?.querySelector('.theme-grid');
+  const root=document.documentElement;
+  /* ---------- Theme transfer artwork ---------- */
+  // One geometry/keyframe table feeds both SVG views and the Canvas export.
+  // Path coordinates are relative to the packet center, in screen pixels.
+  const packetPaths = new Map();
+  const transferMotionQuery=matchMedia('(prefers-reduced-motion: reduce)');
+  const star=(x,y,s)=>`M${x} ${y-s}Q${x+s*.13} ${y-s*.15} ${x+s} ${y}Q${x+s*.13} ${y+s*.15} ${x} ${y+s}Q${x-s*.13} ${y+s*.15} ${x-s} ${y}Q${x-s*.13} ${y-s*.15} ${x} ${y-s}Z`;
+  const rice=(x,y,rx,ry,angle)=>{
+    const a=angle*Math.PI/180;
+    const dx=-ry*Math.sin(a),dy=ry*Math.cos(a);
+    return `M${x-dx} ${y-dy} A${rx} ${ry} ${angle} 1 1 ${x+dx} ${y+dy} A${rx} ${ry} ${angle} 1 1 ${x-dx} ${y-dy}Z`;
+  };
+  const TRANSFERS={
+    claude:{
+      label:'翻页传输',marker:'书页',en:'fluttering page',ms:900,
+      colors:['#fff0cc','#795126','#e79537'],
+      // A turning page with a hooked corner, ink lines and a small amber spark.
+      frame:[[0,2,-21,.88,1],[.22,-2,-8,1.08,.98],[.43,1,12,.48,1.06],[.67,-2,-13,1.05,1],[.85,0,6,1.12,.93],[1,0,0,1,1]],
+      shapes:[
+        ['M-7-6Q-2-8 3-5L6-3 5 5Q2 5 1 8Q-2 4-8 5Z',0,1],
+        ['M3-5Q1-2 6-3L5 5Q2 5 1 8Q0 5 3-5Z',2,1,.8],
+        ['M-5-3Q-2-4 1-3M-5 0Q-2-1 1 0M-5 2Q-2 1 0 2',-1,1,.8],
+        [star(8,-5,2.8),2,1,.65],
+      ],
+    },
+    gpt:{
+      label:'银龙鳞传输',marker:'银龙鳞',en:'silver dragon scale',ms:730,
+      colors:['#edf4ff','#41537a','#9dbdf4'],
+      // A pointed reflective silver scale, central ridge and a slim comet wake.
+      frame:[[0,0,-18,.75,.8],[.20,-.5,-13,1.35,.78],[.48,0,10,1.18,.88],[.72,0,-9,1.4,.82],[.9,0,6,.93,1.12],[1,0,0,1,1]],
+      shapes:[
+        ['M-11 2L-4 2M-9 5L-4 4M-9-1L-5-1',-1,2,1.4],
+        ['M7-7Q9 0 5 4Q2 7-5 6Q-5 0-2-3Q1-6 7-7Z',0,1],
+        ['M7-7Q4 2-5 6Q2 6 5 3Q8-1 7-7Z',2,1,.8],
+        ['M-2 2L1 2 2-1 5-2',-1,1,.75],
+      ],
+    },
+    gemini:{
+      label:'双星传输',marker:'双星',en:'twin stars',ms:970,
+      colors:['#dcbfff','#503687','#71def3'],
+      // Paired four-point stars of different scale pivot around a common orbit.
+      frame:[[0,0,-95,.76,.76],[.25,-2,-63,1.12,1.12],[.54,1,-17,.96,.96],[.76,-1,19,1.15,1.15],[.9,0,5,1.05,1.05],[1,0,0,1,1]],
+      shapes:[
+        [star(-4,-1,5.8),0,1],
+        [star(5.7,2,4.6),2,1],
+        ['M2-6l.6 1.3L4-4l-1.4.5L2-2l-.6-1.5L0-4l1.4-.7Z',2,1,.7],
+      ],
+    },
+    doubao:{
+      label:'红围巾传输',marker:'红围巾',en:'red scarf',ms:950,
+      colors:['#fb6356','#7e2535','#ffce9b'],
+      // Rolled scarf collar, folded ribbon, twin tasseled ends and knit lines.
+      frame:[[0,0,19,.71,1.13],[.17,-1,-17,1.2,.78],[.36,2,14,.93,1.16],[.60,-1,-13,1.17,.78],[.81,1,8,1.02,1.08],[1,0,0,1,1]],
+      shapes:[
+        ['M-6-4Q-3-5 0-3Q2-5 6-5Q8-5 8-2Q8 0 5 1L3 1Q4 5 8 6L7 8Q2 7-1 3Q-4 5-10 4L-9 1Q-5 1-3-1Q-6-1-6-4Z',0,1],
+        ['M-5-4Q-1-2 2-3Q4-4 7-3M-3-1Q1 1 5-1M1 3L2 5M-8 3L-6 3',-1,2,.84],
+        ['M7 6L9 7M6 7L8 8M-9 3L-11 3M-9 4L-11 5',-1,1,.85],
+      ],
+    },
+    deepseek:{
+      label:'大米饭传输',marker:'大米饭',en:'white rice grains',ms:900,
+      colors:['#fffdf6','#536b97','#e2e9f7'],
+      // The three recognizable rice grains belong only to this theme.
+      frame:[[0,0,-19,.84,.84],[.25,-2,10,1.04,1.04],[.5,1,-9,1,1],[.75,-1,9,1.03,1.03],[1,0,0,1,1]],
+      shapes:[
+        [rice(-5.5,-1.3,1.85,4.15,-55),0,1],
+        [rice(3.75,-3.2,1.9,4.05,-63),0,1],
+        [rice(-.1,3.7,1.75,3.9,-80),0,1],
+      ],
+    },
+    kimi:{
+      label:'月牙传输',marker:'月牙',en:'crescent moon',ms:1010,
+      colors:['#fff0b5','#6f5869','#d4c0ff'],
+      // Slow crescent swing with a distinct small violet orbit companion.
+      frame:[[0,0,-55,.9,.9],[.25,-2,-33,1,1],[.48,-2,-16,1.07,1.07],[.72,-1,6,1,1],[1,0,0,1,1]],
+      shapes:[
+        ['M4-7C-7-11-12 2-4 6Q1 10 7 4Q1 5-1 0Q-2-5 4-7Z',0,1],
+        [star(6,-2,3.7),2,1,.8],
+      ],
+    },
+    glm:{
+      label:'墨印传输',marker:'墨印',en:'ink seal',ms:880,
+      colors:['#3d4053','#a5a7cd','#ff8e8d'],
+      // Square black ink seal, recognizable red chop strokes; last frames compress like a stamp.
+      frame:[[0,-1,-14,.75,.75],[.32,-1,-8,1,1],[.65,-2,-4,1,1],[.82,-3,0,1.04,1.12],[.92,1,0,1.14,.70],[1,0,0,1,1]],
+      shapes:[
+        ['M-6-6Q0-8 6-6L7-4 6 6Q-1 7-7 6L-7-5Z',0,1],
+        ['M-4-3H4V4H-4ZM-2-1H2V1H-2V3M1 1V4',-1,2,1],
+        ['M8 2L10 3M8-1L10-2M-8 5L-10 6',-1,2,1.05],
+      ],
+    },
+    minimax:{
+      label:'胶片传输',marker:'胶片',en:'film strip',ms:840,
+      colors:['#f07a8e','#74334a','#fff0c4'],
+      // Perforations frame two bright stills; the short hop feels like engaging a projector sprocket.
+      frame:[[0,1,-21,.75,.75],[.16,-1,-13,1.08,1.08],[.32,-1,-13,1.08,1.08],[.51,0,-2,1,1],[.65,0,-2,1,1],[.82,-1,8,1.06,1.08],[1,0,0,1,1]],
+      shapes:[
+        ['M-9-5Q-1-3 8-6L9 4Q1 7-8 5Z',0,1],
+        ['M-6-1L-2 0V3L-6 2ZM1 0L5-1 6 2 1 3Z',2,1,.7],
+        ['M-7-3L-6-3M-3-2.5L-2-2.4M1-2.4L2-2.5M5-3L6-3.3M-6 3.8L-5 4M-2 4.2H-1M2 4.3L3 4M6 3.4L7 3',-1,1,1],
+        [star(10,-5,2.7),2,1,.65],
+      ],
+    },
+  };
+  const transferProfile=(id=root.dataset.castSkin)=>TRANSFERS[Object.hasOwn(TRANSFERS,id)?id:'deepseek'];
+  const transferHref=id=>id==='deepseek'?'#dsh-rice-grains':`#dsh-transfer-${id}`;
+  const activeTransferId=()=>Object.hasOwn(TRANSFERS,root.dataset.castSkin)?root.dataset.castSkin:'deepseek';
+  document.querySelector('.dsh-definitions defs').innerHTML=Object.entries(TRANSFERS).map(([id,p])=>
+    `<g id="${transferHref(id).slice(1)}">${p.shapes.map(([d,f,s,w=1.1])=>`<path d="${d}" fill="${p.colors[f]||'none'}" stroke="${p.colors[s]}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g>`).join('');
+  const transferLegend=()=>`<svg class="transfer-legend" viewBox="-14 -10 28 20" width="24" height="18" aria-hidden="true"><use data-transfer-glyph href="${transferHref(activeTransferId())}"/></svg><span lang="zh-Hans" data-transfer-label>${transferProfile().marker} · 已发消息</span>`;
+  const transferAria=view=>{
+    const motif=transferProfile().en;
+    return `${view==='hive'?'Where each worker is, by thread':'Who @mentions whom'}; the ${motif} symbol marks a sent message`;
+  };
+  function syncTransferSkin(){
+    for(const e of document.querySelectorAll('[data-transfer-glyph]')) e.setAttribute('href',transferHref(activeTransferId()));
+    for(const e of document.querySelectorAll('[data-transfer-label]')) e.textContent=`${transferProfile().marker} · 已发消息`;
+    for(const e of document.querySelectorAll('[data-transfer-graph]')) e.setAttribute('aria-label',transferAria(e.dataset.transferGraph));
+  }
+  function packetSvg({x,y,path,animate,view,live=false,flightLimit=Infinity}) {
+    const id=activeTransferId(), p=transferProfile(id), href=transferHref(id);
+    const flight=!!animate&&!transferMotionQuery.matches;
+    const shape=`<use data-transfer-glyph href="${href}"/>`;
+    const cls=`transfer-packet${live?' transfer-live':''}`;
+    if(!flight) return `<g class="${cls}" aria-hidden="true" transform="translate(${x} ${y})">${shape}</g>`;
+    const d=Math.max(105,Math.min(flightLimit,Math.round(p.ms*(view==='hive'?.84:1)))), keyTimes=p.frame.map(f=>f[0]).join(';');
+    const a=(kind,values)=>`<animateTransform class="transfer-play" attributeName="transform" type="${kind}" dur="${d}ms" begin="indefinite" fill="freeze" keyTimes="${keyTimes}" values="${values.join(';')}"/>`;
+    const lift=a('translate',p.frame.map(f=>`0 ${f[1]}`)), turn=a('rotate',p.frame.map(f=>f[2])), size=a('scale',p.frame.map(f=>`${f[3]} ${f[4]}`));
+    return `<g class="${cls}" aria-hidden="true" data-transfer-end="${x} ${y}">`+
+      `<animateMotion class="transfer-play transfer-travel" dur="${d}ms" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".25 .1 .2 1" path="${path}"/>`+
+      `<g>${lift}<g>${turn}<g>${size}${shape}</g></g></g></g>`;
+  }
+  function beginTransfers(svg) {
+    svg.querySelectorAll('.transfer-play').forEach(a=>a.beginElement?.());
+  }
+  transferMotionQuery.addEventListener?.('change',({matches})=>{
+    if(!matches)return;
+    for(const p of document.querySelectorAll('.transfer-packet[data-transfer-end]')){
+      p.setAttribute('transform',`translate(${p.dataset.transferEnd})`);
+      const glyph=p.querySelector('[data-transfer-glyph]');
+      if(glyph)p.replaceChildren(glyph);
+      p.removeAttribute('data-transfer-end');
+    }
+  });
+  function interpolateGesture(frames,t) {
+    const i=frames.findIndex(f=>f[0]>=t);
+    if(i<=0) return frames[i===0?0:frames.length-1].slice(1);
+    const a=frames[i-1], b=frames[i], q=(t-a[0])/(b[0]-a[0]);
+    return a.slice(1).map((v,k)=>v+(b[k+1]-v)*q);
+  }
+  function canvasPathT(t) {
+    // Invert the same timing cubic as SVG (.25,.1,.2,1) using bounded bisection.
+    const bez=(u,a,b)=>3*u*(1-u)*(1-u)*a+3*u*u*(1-u)*b+u*u*u;
+    let lo=0,hi=1;
+    for(let i=0;i<14;i++){const u=(lo+hi)/2;if(bez(u,.25,.2)<t)lo=u;else hi=u;}
+    return t<=0||t>=1?t:bez((lo+hi)/2,.1,1);
+  }
+  function drawTransfer(ctx,id,x,y,t) {
+    const p=transferProfile(id), [lift,turn,sx,sy]=interpolateGesture(p.frame,t);
+    ctx.save();
+    ctx.translate(x,y+lift);ctx.rotate(turn*Math.PI/180);ctx.scale(sx,sy);
+    ctx.lineCap='round';ctx.lineJoin='round';
+    for(const [d,f,s,w=1.1] of p.shapes){
+      if(!packetPaths.has(d))packetPaths.set(d,new Path2D(d));
+      const path=packetPaths.get(d);
+      if(f>=0){ctx.fillStyle=p.colors[f];ctx.fill(path);}
+      ctx.strokeStyle=p.colors[s];ctx.lineWidth=w;ctx.stroke(path);
+    }
+    ctx.restore();
+  }
+  window.SwarmTransfer={
+    current:activeTransferId,reduced:()=>transferMotionQuery.matches,packetSvg,begin:beginTransfers,draw:drawTransfer,pathT:canvasPathT,
+  };
+  function applySkin(id,save=false) {
+    if (!Object.hasOwn(SKINS,id)) id='deepseek';
+    const [name,edition,stamp]=SKINS[id], initial=castProfile(id)[1];
+    root.dataset.castSkin=id;
+    document.title=`DSH Swarm · ${name} / ${edition}`;
+    for (const e of document.querySelectorAll('[data-theme-avatar]')) {
+      for(const key of Object.keys(SKINS)) e.classList.toggle('cast-'+key,key===id);
+      e.querySelector('.cast-fallback').textContent=initial;
+      e.setAttribute('aria-label',id==='deepseek'?'鲸鱼娘 / DeepSeek':name);
+    }
+    for (const [q,text] of [
+      ['[data-theme-name]',name],['[data-theme-edition]',stamp],
+      ['[data-theme-welcome]',`${name} · ${edition}`],['[data-theme-signal]',transferProfile(id).label]
+    ]) for (const e of document.querySelectorAll(q)) e.textContent=text;
+    for (const e of choices?.querySelectorAll('[data-skin]')||[]) e.setAttribute('aria-pressed',String(e.dataset.skin===id));
+    syncTransferSkin();
+    if(save) try { localStorage.setItem(themeStorage,id); } catch {}
+  }
+  if(choices) {
+    choices.innerHTML=CAST.map(([id])=>{
+      const [name,edition]=SKINS[id];
+      return `<button class="cast-choice theme-tile" type="button" data-skin="${id}" aria-pressed="false">${avatarMarkup('',id)}<span class="theme-tile-name">${name}</span><span class="theme-tile-edition" lang="zh-Hans">${edition}</span></button>`;
+    }).join('');
+    let themeOpener=null;
+    for(const e of document.querySelectorAll('[data-theme-open]')) e.addEventListener('click',()=>{
+      themeOpener=e;
+      themePicker.showModal();
+      choices.querySelector('[aria-pressed="true"]')?.focus();
+    });
+    themePicker.addEventListener('close',()=>themeOpener?.focus());
+    choices.addEventListener('click',(e)=>{
+      const picked=e.target.closest('button[data-skin]');
+      if(!picked||!Object.hasOwn(SKINS,picked.dataset.skin))return;
+      applySkin(picked.dataset.skin,true);
+      themePicker.close();
+    });
+  }
+  let initialSkin='deepseek';
+  try { initialSkin=localStorage.getItem(themeStorage)||initialSkin; } catch {}
+  applySkin(initialSkin);
+
+  // Nudge each portrait onto the device pixel grid. Reads
   // all positions first (without the previous nudge), then writes.
   function snapBees(root){
     const dpr=window.devicePixelRatio||1;
@@ -554,7 +758,7 @@
     const path = (y,i) => `<path id="o2-onb-p${i}" d="M84 78 C150 78 160 ${y} 226 ${y}"/>`;
     const dot = (i, fill, back, begin) => `<circle r="3" fill="${fill}" opacity="0"><animateMotion dur="2.4s" begin="${begin}s" repeatCount="indefinite" keyPoints="${back?'1;0':'0;1'}" keyTimes="0;1" calcMode="linear"><mpath href="#o2-onb-p${i}"/></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.4s" begin="${begin}s" repeatCount="indefinite"/></circle>`;
     const bee = (n, cls, style) => `<span class="o2-mav bee ${cls}" style="${hexBG(n)};${style}">${spriteTag(n,'working')}</span>`;
-    const icon = n => `<span class="o2-onb-i" style="${hexBG(n)}"><img src="${beeImg(n)}" alt="" width="22" height="18"></span>`;
+    const icon = n => `<span class="o2-onb-i" style="${hexBG(n)}">${avatarMarkup(n,modelOf(n))}</span>`;
     return `<section class="o2-onb" data-testid="swarm-onboarding">
       <div class="o2-onb-stage" aria-hidden="true">
         <svg class="o2-onb-paths" viewBox="0 0 320 156" width="320" height="156">
@@ -657,7 +861,6 @@
         ? {start: active.selectionStart, end: active.selectionEnd} : null;
     el.innerHTML = v === 'cards' ? membersView(sc) : overviewView(sc, el);
     el.dataset.view = v;
-    paintSprites(el);
     requestAnimationFrame(() => snapBees(el));
     bind(el);
     if (typing) {
@@ -1159,7 +1362,12 @@
       if (show.length < born.length) { const lr = rows[rows.length - 1], px = x + ((lr.length + 1) / 2) * sw - sw / 2 + 4, py = y0 + (rows.length - 1) * rg;
         textSvg += `<text class="hv-n" x="${px.toFixed(1)}" y="${(py + 4).toFixed(1)}">+${born.length - show.length}</text>`;
         born.slice(show.length).forEach(n => { pos[n] = {x: px, y: py, size: 'xs'}; tucked.add(n); }); } });
-    const beam = hs.beam, fresh = !!beam && HV.beam !== beam.s, still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const beam = hs.beam;
+    // Initial/historical recent posts may be seen at rest. Actual new posts
+    // and explicit replay steps are the only events that start a transfer.
+    const modeKey=seq==null?'live':'replay';
+    const fresh=!!beam && (HV.beam!==beam.s || HV.beamMode!==modeKey) &&
+      (seq!=null ? HV.args.playStep : HV.args.freshSeqs?.has(beam.s));
     // Arrowhead at the awaited end: the line runs from the bee that waits to the bee it waits on.
     const head = (fx, fy, x, y) => { const l = Math.hypot(x - fx, y - fy) || 1, tx = (x - fx) / l, ty = (y - fy) / l, bx = x - tx * 10, by = y - ty * 10;
       return `<path class="hv-ah" d="M${x.toFixed(1)} ${y.toFixed(1)}L${(bx - ty * 3.8).toFixed(1)} ${(by + tx * 3.8).toFixed(1)}L${(bx + ty * 3.8).toFixed(1)} ${(by - tx * 3.8).toFixed(1)}Z"/>`; };
@@ -1173,10 +1381,7 @@
       // A waiting line stops at the base of its arrowhead, so the two do not overlap.
       const cut = cls === 'wait' && !short ? 9 : 0, hl = Math.hypot(x2 - mx, y2 - my) || 1, ex = x2 - (x2 - mx) / hl * cut, ey = y2 - (y2 - my) / hl * cut;
       const d = `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
-      // A new post sends one small dot along its line, from the sender to whoever it names.
-      const dot = cls !== 'beam' ? '' : (fresh && !still)
-          ? `<circle class="hv-bd" r="2.5"><animateMotion class="hv-fly" dur="0.7s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".3 0 .2 1" path="${d}"/></circle>`
-          : `<circle class="hv-bd" r="2.5" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}"/>`;
+      const dot=cls==='beam' ? packetSvg({x:x2.toFixed(1),y:y2.toFixed(1),path:d,animate:fresh,view:'hive',flightLimit:HV.args.flightLimit}) : '';
       return (cls === 'wait' && short ? '' : `<path class="hv-ln ${cls}" d="${d}"/>`) + dot + (cls === 'wait' ? (short ? head(a.x, a.y, x2, y2) : head(mx, my, x2, y2)) : ''); };
     const seen = n => pos[n] && hs.st[n] && hs.st[n].st !== 'unborn';
     let lines = '';
@@ -1206,9 +1411,9 @@
     if (HV.lastZoom !== HV.zoom) { const j = HV.jump = (HV.jump || 0) + 1; layer.classList.add('jump'); requestAnimationFrame(() => requestAnimationFrame(() => { if (j === HV.jump) layer.classList.remove('jump'); })); HV.lastZoom = HV.zoom; }
     svg.classList.toggle('fresh', fresh);
     HV.beam = beam ? beam.s : null;
+    HV.beamMode = modeKey;
     svg.innerHTML = cellSvg + selSvg + lines + textSvg;
-    // Animations added through innerHTML start on the document clock (long past), so start them here.
-    svg.querySelectorAll('.hv-fly').forEach(a => { const c = a.parentNode; c.style.opacity = 0; a.beginElement && a.beginElement(); requestAnimationFrame(() => { c.style.opacity = ''; }); });
+    beginTransfers(svg);
     layer.classList.toggle('names', names);
     // Bees keep their element from one draw to the next, so they fly to a new cell.
     const label = s => ({working: s.who ? `Working for @${s.who}` : 'Working', wait: `Waiting on @${s.who}`, needs: ui('needs'), issue: 'Stuck', done: 'Done', idle: 'Resting', retired: 'Retired', unborn: 'Not started'}[s.st]);
@@ -1216,10 +1421,12 @@
     Object.keys(pos).forEach(n => { const x = sc.members[n], s = hs.st[n]; if (!x || !s || tucked.has(n)) return;
       let b = have.get(n);
       if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'hv-bee'; b.dataset.n = n;
-        b.innerHTML = `${spriteTag(n, 'landed')}<i class="hv-dot"></i><span class="hv-nm">${esc(n)}</span>`; layer.appendChild(b); }
+        b.innerHTML = `${spriteTag(n, 'landed', x.model)}<i class="hv-dot"></i><span class="hv-nm">${esc(n)}</span>`; layer.appendChild(b); }
       have.delete(n);
       const queen = n === 'coordinator', art = s.st === 'working' ? 'working' : s.st === 'wait' ? 'waiting_on' : 'landed', size = pos[n].size;
-      if (b.dataset.art !== art) { b.dataset.art = art; b.querySelectorAll('.beebox, .beewrap').forEach(e => { e.dataset.state = art; }); paintSprites(b); }
+      const family=castProfile(x.model)?.[0]||'neutral';
+      if (b.dataset.family !== family) { b.dataset.family=family; b.querySelector('.cast-avatar').outerHTML=avatarMarkup(n,x.model); }
+      if (b.dataset.art !== art) { b.dataset.art = art; b.querySelector('.beebox').dataset.state = art; }
       b.className = `hv-bee ${s.st} sz-${size}${queen ? ' q' : ''}`;
       b.tabIndex = s.st === 'unborn' ? -1 : 0; b.setAttribute('aria-hidden', String(s.st === 'unborn'));
       const [w, h] = {q: [66, 54], m: [44, 36], xs: [22, 18]}[size];
@@ -1234,7 +1441,7 @@
         `<span class="hv-cc">${selC.count == null && selC.total ? `${selC.done} of ${selC.total} done` : `${selC.bees.length} bee${selC.bees.length === 1 ? '' : 's'}`}</span>` +
         `<button type="button" class="icon-btn" data-hvx title="Close" aria-label="Close"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>` +
         (selC.bees.length ? `<ul class="hv-rows">${selC.bees.map(n => { const x = sc.members[n], st = hs.st[n];
-          return `<li><button type="button" class="hv-row" data-n="${esc(n)}" title="Open @${esc(n)}"><img src="${beeImg(n)}" alt="" width="44" height="36"><span class="hv-rb"><span class="hv-rh"><b>@${esc(n)}</b>${x.title ? `<i>${esc(x.title)}</i>` : ''}</span>${x.now && st.st !== 'unborn' ? `<span class="hv-rl">${esc(x.now)}</span>` : ''}</span><span class="hv-rs ${st.st}">${esc(label(st))}</span></button></li>`; }).join('')}</ul>`
+          return `<li><button type="button" class="hv-row" data-n="${esc(n)}" title="Open @${esc(n)}">${avatarMarkup(n,x.model)}<span class="hv-rb"><span class="hv-rh"><b>@${esc(n)}</b>${x.title ? `<i>${esc(x.title)}</i>` : ''}</span>${x.now && st.st !== 'unborn' ? `<span class="hv-rl">${esc(x.now)}</span>` : ''}</span><span class="hv-rs ${st.st}">${esc(label(st))}</span></button></li>`; }).join('')}</ul>`
         : `<p class="hv-re">No one is on this thread yet.</p>`);
     // Written only when it changes, so a poll keeps the card's buttons and focus.
     if (HV.cardHtml !== cardHtml) { HV.cardHtml = cardHtml; card.innerHTML = cardHtml; }
@@ -1256,8 +1463,8 @@
   function hiveMap(snap, el, opts) {
     if (!snap || !el) return;
     if (HV.host !== el || !HV.root || !HV.root.isConnected || HV.swarm !== snap.id) {
-      el.innerHTML = `<div class="pane embedded"><div class="o2 hv"><div class="hv-bar"><div class="hv-sum" hidden></div><div class="btn-group hv-zoom" role="group" aria-label="Zoom" hidden><button type="button" class="icon-btn" data-hvz="out" title="Zoom out" aria-label="Zoom out"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button><button type="button" class="icon-btn" data-hvz="in" title="Zoom in" aria-label="Zoom in"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg></button><button type="button" class="icon-btn" data-hvz="fit" title="Fit the whole swarm" aria-label="Fit the whole swarm"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3"/></svg></button></div></div><div class="hv-view"><div class="hv-stage"><svg class="hv-svg" role="img" aria-label="Where each worker is, by thread"></svg><div class="hv-bees"></div></div></div>
-        <div class="hv-key" aria-hidden="true"><span><i class="hv-kd"></i>Tasks done</span><span><i class="hv-km"></i>Message just sent</span><span><i class="hv-kw"></i>Waiting on</span><span class="hv-tk"><i class="hv-sw busy"></i>Working</span><span class="hv-tk"><i class="hv-sw warn"></i>Waiting</span><span class="hv-tk"><i class="hv-sw ok"></i>Done</span></div><section class="hv-card" aria-live="polite" hidden></section></div></div>`;
+      el.innerHTML = `<div class="pane embedded"><div class="o2 hv"><div class="hv-bar"><div class="hv-sum" hidden></div><div class="btn-group hv-zoom" role="group" aria-label="Zoom" hidden><button type="button" class="icon-btn" data-hvz="out" title="Zoom out" aria-label="Zoom out"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button><button type="button" class="icon-btn" data-hvz="in" title="Zoom in" aria-label="Zoom in"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg></button><button type="button" class="icon-btn" data-hvz="fit" title="Fit the whole swarm" aria-label="Fit the whole swarm"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3"/></svg></button></div></div><div class="hv-view"><div class="hv-stage"><svg class="hv-svg" role="img" data-transfer-graph="hive" aria-label="${transferAria('hive')}"></svg><div class="hv-bees"></div></div></div>
+        <div class="hv-key" aria-hidden="true"><span><i class="hv-kd"></i>Tasks done</span><span>${transferLegend()}</span><span><i class="hv-kw"></i>Waiting on</span><span class="hv-tk"><i class="hv-sw busy"></i>Working</span><span class="hv-tk"><i class="hv-sw warn"></i>Waiting</span><span class="hv-tk"><i class="hv-sw ok"></i>Done</span></div><section class="hv-card" aria-live="polite" hidden></section></div></div>`;
       Object.assign(HV, {host: el, root: el.firstElementChild, key: '', swarm: snap.id, beam: null, zoom: 1, zmax: 1, focus: null, geo: null, lastZoom: 1, dragged: false, sel: null, cellIds: [], cardHtml: null});
       const redraw = () => { try { hiveDraw(); } catch (e) { console.warn('SwarmHive', e); } };
       if (!HV.keyed) { HV.keyed = true; document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && HV.sel && HV.root && HV.root.offsetParent) { HV.sel = null; redraw(); } }); }
@@ -1294,7 +1501,7 @@
       HV.ro = new ResizeObserver(() => { try { hiveDraw(); } catch (e) { console.warn('SwarmHive', e); } });
       HV.ro.observe(HV.root);
     }
-    HV.args = {seq: opts && opts.seq != null ? Number(opts.seq) : null};
+    HV.args = {seq:opts?.seq!=null?Number(opts.seq):null,freshSeqs:opts?.freshSeqs,playStep:opts?.playStep,flightLimit:opts?.flightLimit};
     try {
       if (S.etag !== snap.etag) { S.live = toModel(snap); S.etag = snap.etag; }
       hiveDraw();
@@ -1307,13 +1514,9 @@
   window.SwarmHive = Object.assign(window.SwarmHive || {}, {
     // Agent color shared with the Board avatars, so a name has one color everywhere.
     colorOf(n) { return tcol(n === (window.SwarmHive.leadName || 'coordinator') ? 'coordinator' : n); },
-    // Board avatar: the member's bee on its tile color (the coordinator wears the crown).
-    avatarHtml(name) {
-      const n = name === (window.SwarmHive.leadName || 'coordinator') ? 'coordinator' : String(name || '?');
-      return `<span class="msg-av bee" style="${hexBG(n)}" aria-hidden="true"><img src="${beeImg(n)}" alt="" width="22" height="18"></span>`;
-    },
-    // The member's still bee as an image URL, for the mention graph's nodes.
-    beeSrc(name) { return beeImg(name === (window.SwarmHive.leadName || 'coordinator') ? 'coordinator' : String(name || '?')); },
+    // Call sites with a raw snapshot must supply its model; never infer from a username.
+    avatarHtml(name,model) { return avatarMarkup(name,model,'msg-av'); },
+    nodeAvatar(name,model) { return avatarMarkup(name,model); },
     // Draw the hive map into `el`; `opts.seq` steps back to that board post (null: live).
     map(snap, el, opts) { hiveMap(snap, el, opts); },
     // Render the swarm into `el` as `opts.view` ('overview' | 'cards').

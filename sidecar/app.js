@@ -33,7 +33,7 @@
     // published) the pane falls back to the Board until the user picks a tab.
     tab: 'feed',
     tabChosen: false,
-    newEdgeKeys: new Set(),
+    newGraphPosts: [],
     lastOk: 0,
     expanded: new Set(),
     rawKind: 'members',
@@ -407,15 +407,11 @@
     // Seqs this conversation's member does not see (channels only).
     state.unseen = Array.isArray(snap.unseen) ? new Set(snap.unseen) : null;
     const newSet = state.firstLoad ? new Set() : new Set(newSeqs);
-    state.newEdgeKeys = new Set();
-    if (!state.firstLoad) {
-      for (const m of snap.messages) {
-        if (!newSet.has(m.seq)) continue;
-        const { direct, viaAll } = targetsOf(m, true);
-        for (const t of [...direct, ...viaAll])
-          state.newEdgeKeys.add(`${m.agent}>${t}`);
-      }
-    }
+    // Queue only newly ingested board posts, not historic posts on initial load
+    // or channel-control records. Resolve their visible recipients in Graph.
+    state.newGraphPosts = newSet.size
+      ? snap.messages.filter((m) => newSet.has(m.seq) && !isControl(m))
+      : [];
     renderMeta();
     renderAgents();
     renderFilters();
@@ -638,13 +634,14 @@
     if (isControl(m)) return controlHtml(m);
     const targets = [...(m.mentions || [])].filter((n) => n !== m.agent);
     const open = state.expanded.has(m.seq);
-    const onRoster = !!memberOf(m.agent);
+    const rosterMember = memberOf(m.agent);
+    const onRoster = !!rosterMember;
     const t = msgMs(m);
     const tsTitle = esc(`#${m.seq} · ${fmtFull(t)}`);
     const dt = esc(isoTime(t));
     const cls = ['msg', unreadByMe ? 'unread-by-me' : ''].filter(Boolean).join(' ');
     const color = window.SwarmHive?.colorOf ? window.SwarmHive.colorOf(m.agent) : '#8a8f98';
-    const avatar = window.SwarmHive?.avatarHtml ? window.SwarmHive.avatarHtml(m.agent) :
+    const avatar = window.SwarmHive?.avatarHtml ? window.SwarmHive.avatarHtml(m.agent, rosterMember?.model) :
         `<span class="msg-av" style="--av:${esc(color)}" aria-hidden="true">${esc((m.agent || '?').charAt(0).toUpperCase())}</span>`;
     const head = `<header class="msg-head">
             <span class="msg-who">
@@ -929,9 +926,15 @@
     const replaying = replay.idx !== null;
     if (replaying && replay.idx > all.length) replay.idx = all.length;
     const upto = replaying ? replay.idx : all.length;
+    const flightLimit=replaying&&replay.playing?Math.floor(replayDelay(all,upto)*.86):Infinity;
     if (hiveOn) {
       const cur = replaying && upto > 0 ? all[upto - 1] : null;
-      window.SwarmHive.map(s, $('hive'), { seq: replaying ? (cur ? cur.seq : 0) : null });
+      window.SwarmHive.map(s,$('hive'), {
+        seq:replaying?(cur?cur.seq:0):null,
+        playStep:state.tab==='graph',flightLimit,
+        freshSeqs:state.tab==='graph'?new Set(state.newGraphPosts.map(m=>m.seq)):null,
+      });
+      state.newGraphPosts = [];  // Hive already accounts for current transfers.
       renderReplayBar(all, upto, cur);
       return;
     }
@@ -945,17 +948,16 @@
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.style.height = `${height}px`;
 
-    // renderGraph rebuilds the SVG on every snapshot change (member
-    // transcripts change it every poll while members work), on resize and on
-    // tab switches, so an animation emitted on every render replays over and
-    // over. Each one plays once, for the message that caused it: the current
-    // replay message's dot and pulse only the first time that message is
-    // shown (stepping away and back plays them again), and live pulses for
-    // new posts only in the first render after they arrive.
+    // Render each transfer once from either a replay step or a real new post.
+    // Subsequent snapshots have no new posts, even if member activity changes.
     const animateCur = !!current && current.seq !== replay.animatedSeq;
     replay.animatedSeq = current ? current.seq : null;
-    const newEdgeKeys = state.newEdgeKeys;
-    state.newEdgeKeys = new Set();
+    const newEdgeKeys = new Set();
+    for (const m of state.newGraphPosts) {
+      const { direct, viaAll } = targetsOf(m, expandAll);
+      for (const t of [...direct, ...viaAll]) newEdgeKeys.add(`${m.agent}>${t}`);
+    }
+    state.newGraphPosts = [];
 
     let edgesSvg = '', countsSvg = '', dots = '', curIdx = 0;
     for (const [k, e] of edges) {
@@ -966,18 +968,13 @@
       const { d, mx, my, end } = edgeGeom(a, b);
       const w = 1 + (3 * n) / max;
       const cur = isCur(from, to);
-      const pulse = replaying ? cur && animateCur : newEdgeKeys.has(k);
-      const id = cur ? `cur-edge-${curIdx++}` : '';
+      const pulse = state.tab==='graph' && (replaying ? cur && animateCur : newEdgeKeys.has(k));
+      const id = cur || pulse ? `cur-edge-${curIdx++}` : '';
       edgesSvg += `<path ${id ? `id="${id}"` : ''} class="edge ${e.direct ? '' : 'via-all'} ${pulse ? 'pulse' : ''} ${cur ? 'cur' : ''} ${replaying && !cur ? 'past' : ''}" d="${d}" ` +
         `stroke-width="${w.toFixed(2)}" marker-end="url(#arrow)"><title>${esc(from)} → ${esc(to)}: ${e.direct} direct` +
         `${e.viaAll ? `, ${e.viaAll} via @all` : ''}</title></path>`;
       if (n > 1) countsSvg += `<text class="count" x="${mx}" y="${my + 3}" text-anchor="middle">${n}</text>`;
-      if (id && animateCur) {
-        dots += `<circle class="msg-dot" r="4.5"><animateMotion class="dot-anim" dur="0.9s" begin="indefinite" fill="freeze"><mpath href="#${id}"/></animateMotion></circle>`;
-      } else if (id) {
-        // Already played: rest where the animation froze, at the arrowhead.
-        dots += `<circle class="msg-dot" r="4.5" cx="${end.x}" cy="${end.y}"/>`;
-      }
+      if (id) dots += window.SwarmTransfer.packetSvg({x:end.x,y:end.y,path:d,animate:pulse,view:'mentions',live:!cur,flightLimit});
     }
     const defs = '<marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse">' +
         '<path class="arrowhead" d="M1,1.2 L9,5 L1,8.8 Q2.6,5 1,1.2 z"/></marker>';
@@ -985,12 +982,12 @@
     for (const n of nodes) {
       const p = pos.get(n.id);
       const status = n.m?.status || '';
-      // Each member is its bee (hive.js), with the status dot at the bee's shoulder.
-      const beeSrc = window.SwarmHive?.beeSrc ? window.SwarmHive.beeSrc(n.id) : '';
-      const beeX = p.x - p.w / 2 + 8;
-      const dotX = beeSrc ? beeX + 22 : p.x - p.w / 2 + 14;  // status dot centre x
-      const dotY = beeSrc ? p.y - 7 : p.y;
-      const labelX = beeSrc ? beeX + 28 : status ? dotX + 9 : p.x - p.w / 2 + 12;
+      // This CSS-backed crop shares the atlas with Board and crew cards.
+      const cast = window.SwarmHive?.nodeAvatar?.(n.id,n.m?.model);
+      const artX = p.x - p.w / 2 + 8;
+      const dotX = cast ? artX + 21 : p.x - p.w / 2 + 14;
+      const dotY = cast ? p.y - 7 : p.y;
+      const labelX = cast ? artX + 28 : status ? dotX + 9 : p.x - p.w / 2 + 12;
       const maxChars = Math.max(4, Math.floor((p.x + p.w / 2 - 10 - labelX) / 6.8));
       const label = n.id.length > maxChars ? n.id.slice(0, maxChars - 1) + '…' : n.id;
       const hot = current && (n.id === current.agent || curTargets.has(n.id));
@@ -1005,17 +1002,19 @@
         `<title>${esc(tip)}</title>` +
         (ring ? `<rect class="ring" x="${p.x - p.w / 2 - 4}" y="${p.y - p.h / 2 - 4}" width="${p.w + 8}" height="${p.h + 8}" rx="${p.h / 2 + 4}"/>` : '') +
         `<rect class="node-box" x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="${p.h / 2}"/>` +
-        (beeSrc ? `<image class="node-bee" href="${beeSrc}" x="${beeX}" y="${p.y - 9}" width="22" height="18"/>` : '') +
-        (status ? `<circle class="status-dot ${esc(status)}" cx="${dotX}" cy="${dotY}" r="${beeSrc ? 3 : 3.25}"/>` : '') +
+        (cast ? `<foreignObject class="node-cast" aria-hidden="true" x="${artX}" y="${p.y-10}" width="20" height="20">${cast}</foreignObject>` : '') +
+        (status ? `<circle class="status-dot ${esc(status)}" cx="${dotX}" cy="${dotY}" r="${cast ? 3 : 3.25}"/>` : '') +
         `<text class="node-label" x="${labelX}" y="${p.y + 4}">${esc(label)}</text>` +
         (bcast ? `<g class="bcast"><rect x="${p.x + p.w / 2 - bw + 6}" y="${p.y - p.h / 2 - 7}" width="${bw}" height="14" rx="7"/>` +
           `<text x="${p.x + p.w / 2 - bw / 2 + 6}" y="${p.y - p.h / 2 + 3}" text-anchor="middle">@all ${bcast}</text></g>` : '') +
         `</g>`;
     }
     svg.innerHTML = `<defs>${defs}</defs>${edgesSvg}${nodesSvg}${countsSvg}${dots}`;
-    // SVG animations inserted via innerHTML start on the document clock (long past),
-    // so trigger the travelling dots explicitly.
-    svg.querySelectorAll('.dot-anim').forEach((a) => a.beginElement?.());
+    // Starting playback is separate from applying a theme; a theme switch
+    // only swaps the existing packet glyph, without starting a new animation.
+    window.SwarmTransfer.begin(svg);
+    const livePackets=svg.querySelectorAll('.transfer-live');
+    if(livePackets.length)setTimeout(()=>livePackets.forEach(packet=>packet.remove()),3200);
     renderReplayBar(all, upto, current);
   }
 
@@ -1098,12 +1097,12 @@
       return;
     }
     replay.idx += 1;
-    renderGraph();
     if (replay.idx >= all.length) {
       replayStop();
       renderGraph();
       return;
     }
+    renderGraph();
     replay.timer = setTimeout(replayTick, replayDelay(all, replay.idx));
   }
 
@@ -1223,6 +1222,7 @@
       ringStroke: read('color-mix(in srgb, var(--sw-fg, #1d1f21) 30%, transparent)', 'rgba(29,31,33,0.30)'),
       bcastBorder: read('color-mix(in srgb, var(--sw-fg, #1d1f21) 18%, transparent)', 'rgba(29,31,33,0.18)'),
       arrow: read('color-mix(in srgb, var(--sw-fg, #1d1f21) 45%, transparent)', 'rgba(29,31,33,0.45)'),
+      transfer:window.SwarmTransfer.current(),
       font,
     };
     probe.remove();
@@ -1467,26 +1467,10 @@
 
     // 4. Travelling message dots along current edges.
     for (const geom of movingDots) {
-      const t = dotT;
-      const u = 1 - t;
-      const dx = u * u * geom.start.x + 2 * u * t * geom.mx + t * t * geom.end.x;
-      const dy = u * u * geom.start.y + 2 * u * t * geom.my + t * t * geom.end.y;
-      if (t < 1) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(dx, dy, 7.5, 0, Math.PI * 2);
-        ctx.fillStyle = theme.fg;
-        ctx.globalAlpha = 0.16;
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.beginPath();
-      ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = theme.fg;
-      ctx.fill();
-      ctx.strokeStyle = theme.bg;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      const t=window.SwarmTransfer.pathT(dotT), u=1-t;
+      const dx=u*u*geom.start.x+2*u*t*geom.mx+t*t*geom.end.x;
+      const dy=u*u*geom.start.y+2*u*t*geom.my+t*t*geom.end.y;
+      window.SwarmTransfer.draw(ctx,theme.transfer,dx,dy,dotT);
     }
     ctx.restore();
 
@@ -1586,7 +1570,7 @@
       }
 
       // Adaptive dot sub-frames keep small replays silky and large swarms fast.
-      const dotTs = all.length <= 25 ? [0.08, 0.30, 0.56, 0.80, 1.0] :
+      const dotTs = window.SwarmTransfer.reduced() ? [1.0] : all.length <= 25 ? [0.06, 0.20, 0.34, 0.50, 0.68, 0.84, 1.0] :
                     all.length <= 60 ? [0.18, 0.58, 1.0] :
                     all.length <= 150 ? [0.45, 1.0] : [1.0];
 
